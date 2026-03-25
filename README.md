@@ -631,6 +631,10 @@ COMPONENT_TEMPLATES['custom-widget'] = customComponent;
 
 ### 🚧 开发中功能 (v1.1)
 
+- [ ] AI辅助设计（优先）
+  - [ ] 智能布局建议
+  - [ ] 自动配色方案
+  - [ ] 内容优化建议
 - [ ] 模板系统（优先）
   - [ ] 预设模板库
   - [ ] 自定义模板
@@ -673,10 +677,6 @@ COMPONENT_TEMPLATES['custom-widget'] = customComponent;
 
 ### 💡 未来展望 (v3.0+)
 
-- [ ] AI辅助设计
-  - [ ] 智能布局建议
-  - [ ] 自动配色方案
-  - [ ] 内容优化建议
 - [ ] 数据可视化增强
   - [ ] 更多图表类型
   - [ ] 实时数据绑定
@@ -727,7 +727,7 @@ COMPONENT_TEMPLATES['custom-widget'] = customComponent;
 
 ## 🤝 贡献指南
 
-欢迎贡献代码！请查看 [CONTRIBUTING.md](CONTRIBUTING.md) 了解详细信息。
+欢迎贡献代码！请查看 [CONTRIBUTING.md](docs/CONTRIBUTING.md) 了解详细信息。
 
 ### 开发规范
 

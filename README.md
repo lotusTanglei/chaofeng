@@ -781,14 +781,14 @@ git commit -m "build: 更新构建配置"
 
 ### 报告问题
 
-- 使用 [Issues](https://gitee.com/your-repo/chaofeng/issues) 报告Bug
+- 使用 [Issues](https://gitee.com/LOTUStudio/chaofeng/issues) 报告Bug
 - 提供详细的复现步骤
 - 附上错误日志和截图
 - 说明你的环境信息（操作系统、浏览器版本等）
 
 ### 功能建议
 
-- 使用 [Discussions](https://gitee.com/your-repo/chaofeng/discussions) 讨论新功能
+- 使用 [Discussions](https://gitee.com/LOTUStudio/chaofeng/discussions) 讨论新功能
 - 说明功能的用例和价值
 - 提供可能的实现方案
 

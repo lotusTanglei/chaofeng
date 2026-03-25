@@ -835,8 +835,8 @@ SOFTWARE.
 ## 📞 支持与反馈
 
 - 📧 邮箱: <support@chaofeng.com>
-- 🐛 问题反馈: [Issues](https://gitee.com/your-repo/chaofeng/issues)
-- 💡 功能建议: [Discussions](https://gitee.com/your-repo/chaofeng/discussions)
+- 🐛 问题反馈: [Issues](https://gitee.com/LOTUStudio/chaofeng/issues)
+- 💡 功能建议: [Discussions](https://gitee.com/LOTUStudio/chaofeng/discussions)
 - 📖 文档: [开发指南](docs/DEVELOPMENT.md)
 - 💬 社区讨论: \[Discord/微信群]（待定）
 

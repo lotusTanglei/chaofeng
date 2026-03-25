@@ -727,7 +727,7 @@ COMPONENT_TEMPLATES['custom-widget'] = customComponent;
 
 ## 🤝 贡献指南
 
-欢迎贡献代码！请查看 [CONTRIBUTING.md](docs/CONTRIBUTING.md) 了解详细信息。
+欢迎贡献代码！请查看 [CONTRIBUTING.md](CONTRIBUTING.md) 了解详细信息。
 
 ### 开发规范
 

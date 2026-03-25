@@ -631,14 +631,16 @@ COMPONENT_TEMPLATES['custom-widget'] = customComponent;
 
 ### 🚧 开发中功能 (v1.1)
 
+- [ ] 模板系统（优先）
+  - [ ] 预设模板库
+  - [ ] 自定义模板
+  - [ ] 模板分享
 - [x] AI集成增强
   - [x] AI集成，提供页面进行url、model、api-key的配置（支持自定义兼容模型）
   - [x] 智能内容生成（支持富文本提示词）
   - [x] 图片自动配图
 - [x] 导出功能
-  - [x] HTML导出（基于Reveal.js）
-  - [ ] PDF导出
-  - [ ] 图片导出
+  - [x] HTML导出（基于Reveal.js，完全替代传统PPT）
 - [x] 撤销/重做系统
   - [x] 操作历史记录
   - [x] 快捷键支持
@@ -651,10 +653,6 @@ COMPONENT_TEMPLATES['custom-widget'] = customComponent;
   - [ ] 评论和批注
   - [ ] 版本历史
   - [ ] 权限管理
-- [ ] 模板系统
-  - [ ] 预设模板库
-  - [ ] 自定义模板
-  - [ ] 模板分享
 - [ ] 高级编辑功能
   - [ ] 吸附对齐
   - [ ] 网格系统

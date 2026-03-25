@@ -11,9 +11,9 @@
   <!-- 深色背景 -->
   <rect width="100" height="100" rx="22" fill="#0A0A12" />
 
-  <!-- 字母 P -->
+  <!-- 字母 P 居中 -->
   <path d="M35 25 h 20 c 12 0, 20 6, 20 18 c 0 12, -8 18, -20 18 h -8 v 24 h -12 Z M47 37 v 12 h 8 c 4 0, 8 -2, 8 -6 c 0 -4, -4 -6, -8 -6 Z" fill="url(#cyberGradient)" />
     
-  <!-- 叉号 (X) 叠加在右下角 -->
-  <path d="M60 60 L85 85 M85 60 L60 85" stroke="#FF0055" stroke-width="8" stroke-linecap="round" />
+  <!-- 巨大的叉号 (X) 覆盖整个字母 P -->
+  <path d="M25 25 L75 85 M75 25 L25 85" stroke="#FF0055" stroke-width="12" stroke-linecap="round" opacity="0.9" />
 </svg>

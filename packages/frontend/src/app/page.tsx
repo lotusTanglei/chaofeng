@@ -66,7 +66,7 @@ export default function HomePage() {
               <span className="text-gradient">CHAOFENG</span>
             </h1>
             <p className="text-xl mb-12 text-cyan-300/80 font-light tracking-wider">
-              AI 驱动的 HTML 幻灯片生成器
+              更适合 AI 时代的 HTML 幻灯片
             </p>
 
             <div className="space-y-6">

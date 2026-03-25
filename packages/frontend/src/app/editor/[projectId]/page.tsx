@@ -829,15 +829,19 @@ export default function EditorPage() {
       // 创建幻灯片
       for (let i = 0; i < data.slides.length; i++) {
         const slideData = data.slides[i];
+        // 调整默认坐标和尺寸，留出安全边距，并让文本框自适应居中或对齐
         const components: SlideComponent[] = [
-          createComponent('title', { x: 180, y: 50 }),
-          createComponent('bodyText', { x: 80, y: 180 }),
+          createComponent('title', { x: 50, y: 50 }),
+          createComponent('bodyText', { x: 50, y: 150 }),
         ];
 
-        // 设置组件内容
+        // 设置组件内容和更合理的尺寸约束
         (components[0] as any).content = slideData.title;
+        (components[0] as any).width = 860; // 预留左右各50px边距 (960 - 100)
+        
         (components[1] as any).content = slideData.body;
-        (components[1] as any).height = 300;
+        (components[1] as any).width = 860;
+        (components[1] as any).height = 350; // 给正文更大的高度空间
 
         const newSlide = await slideAPI.createSlide(projectId, {
           title: slideData.title,

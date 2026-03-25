@@ -1,0 +1,63 @@
+{
+  "name": "chaofeng",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI辅助HTML幻灯片编辑器 - 支持本地一键部署",
+  "keywords": [
+    "slides",
+    "presentation",
+    "editor",
+    "html",
+    "reveal.js",
+    "ai",
+    "openai",
+    "claude"
+  ],
+  "author": "Chaofeng Team",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0",
+    "pnpm": ">=8.0.0"
+  },
+  "packageManager": "pnpm@8.15.0",
+  "scripts": {
+    "dev": "node scripts/start.js",
+    "dev:npm": "./start-dev.sh",
+    "start": "node scripts/start.js",
+    "start:npm": "./start-dev.sh",
+    "install:all": "npm install && cd packages/frontend && npm install && cd ../backend && npm install",
+    "build": "pnpm --filter frontend build && pnpm --filter backend build",
+    "build:npm": "cd packages/frontend && npm run build && cd ../backend && npm run build",
+    "test": "pnpm --filter frontend test && pnpm --filter backend test",
+    "test:frontend": "pnpm --filter frontend test",
+    "test:backend": "pnpm --filter backend test",
+    "lint": "pnpm --filter frontend lint && pnpm --filter backend lint",
+    "lint:fix": "pnpm --filter frontend lint:fix && pnpm --filter backend lint:fix",
+    "format": "prettier --write .",
+    "db:migrate": "pnpm --filter backend db:migrate",
+    "db:generate": "pnpm --filter backend db:generate",
+    "db:studio": "pnpm --filter backend db:studio",
+    "prepare": "husky",
+    "docker:up": "docker-compose -f docker/docker-compose.yml up -d",
+    "docker:down": "docker-compose -f docker/docker-compose.yml down",
+    "docker:logs": "docker-compose -f docker/docker-compose.yml logs -f",
+    "package:win": "node scripts/package.js --platform win",
+    "package:mac": "node scripts/package.js --platform mac",
+    "package:all": "npm run package:win && npm run package:mac"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^18.4.3",
+    "@commitlint/config-conventional": "^18.4.3",
+    "express": "^4.18.2",
+    "http-proxy-middleware": "^2.0.6",
+    "husky": "^9.0.11",
+    "lint-staged": "^15.2.2",
+    "prettier": "^3.1.1",
+    "typescript": "^5.3.3"
+  },
+  "workspaces": [
+    "packages/frontend",
+    "packages/backend",
+    "packages/launcher"
+  ]
+}

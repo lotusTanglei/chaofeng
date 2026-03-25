@@ -1,0 +1,223 @@
+/* 幻灯片组件动画 */
+
+/* 淡入淡出 */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* 滑动动画 */
+@keyframes slideInLeft {
+  from {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideInRight {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideInUp {
+  from {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideInDown {
+  from {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+/* 缩放动画 */
+@keyframes scaleIn {
+  from {
+    transform: scale(0);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes scaleOut {
+  from {
+    transform: scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: scale(0);
+    opacity: 0;
+  }
+}
+
+/* 旋转动画 */
+@keyframes rotateIn {
+  from {
+    transform: rotate(-180deg) scale(0);
+    opacity: 0;
+  }
+  to {
+    transform: rotate(0) scale(1);
+    opacity: 1;
+  }
+}
+
+/* 弹跳动画 */
+@keyframes bounceIn {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  50% {
+    transform: scale(1.1);
+  }
+  70% {
+    transform: scale(0.9);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* 翻转动画 */
+@keyframes flipIn {
+  from {
+    transform: perspective(400px) rotateY(90deg);
+    opacity: 0;
+  }
+  to {
+    transform: perspective(400px) rotateY(0);
+    opacity: 1;
+  }
+}
+
+/* 缩放动画 */
+@keyframes zoomIn {
+  from {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* 幻灯片过渡动画 */
+@keyframes slideFade {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes slideZoom {
+  from {
+    opacity: 0;
+    transform: scale(1.1);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* 动画类 */
+.animate-fadeIn {
+  animation: fadeIn var(--animation-duration, 0.5s) var(--animation-easing, ease) var(--animation-delay, 0s) both;
+}
+
+.animate-fadeOut {
+  animation: fadeOut var(--animation-duration, 0.5s) var(--animation-easing, ease) var(--animation-delay, 0s) both;
+}
+
+.animate-slideInLeft {
+  animation: slideInLeft var(--animation-duration, 0.6s) var(--animation-easing, ease-out) var(--animation-delay, 0s) both;
+}
+
+.animate-slideInRight {
+  animation: slideInRight var(--animation-duration, 0.6s) var(--animation-easing, ease-out) var(--animation-delay, 0s) both;
+}
+
+.animate-slideInUp {
+  animation: slideInUp var(--animation-duration, 0.6s) var(--animation-easing, ease-out) var(--animation-delay, 0s) both;
+}
+
+.animate-slideInDown {
+  animation: slideInDown var(--animation-duration, 0.6s) var(--animation-easing, ease-out) var(--animation-delay, 0s) both;
+}
+
+.animate-scaleIn {
+  animation: scaleIn var(--animation-duration, 0.5s) var(--animation-easing, ease-out) var(--animation-delay, 0s) both;
+}
+
+.animate-scaleOut {
+  animation: scaleOut var(--animation-duration, 0.5s) var(--animation-easing, ease-in) var(--animation-delay, 0s) both;
+}
+
+.animate-rotateIn {
+  animation: rotateIn var(--animation-duration, 0.7s) var(--animation-easing, ease-out) var(--animation-delay, 0s) both;
+}
+
+.animate-bounceIn {
+  animation: bounceIn var(--animation-duration, 0.8s) var(--animation-easing, ease) var(--animation-delay, 0s) both;
+}
+
+.animate-flipIn {
+  animation: flipIn var(--animation-duration, 0.7s) var(--animation-easing, ease-out) var(--animation-delay, 0s) both;
+}
+
+.animate-zoomIn {
+  animation: zoomIn var(--animation-duration, 0.5s) var(--animation-easing, ease-out) var(--animation-delay, 0s) both;
+}
+
+/* 幻灯片过渡类 */
+.slide-fade {
+  animation: slideFade var(--transition-duration, 0.5s) var(--transition-easing, ease);
+}
+
+.slide-zoom {
+  animation: slideZoom var(--transition-duration, 0.5s) var(--transition-easing, ease);
+}

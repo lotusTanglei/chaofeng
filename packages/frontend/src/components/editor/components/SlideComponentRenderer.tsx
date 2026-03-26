@@ -25,6 +25,13 @@ import {
   QuoteComponent,
   LinkComponent,
   IframeComponent,
+  GlassComponent,
+  StatComponent,
+  GradientComponent,
+  PatternComponent,
+  NumberComponent,
+  AvatarComponent,
+  TagComponent,
 } from '@/types/slide';
 import { cn } from '@/lib/utils';
 import { EditableText } from '@/components/ui/editable-text';
@@ -122,6 +129,34 @@ function isIframeComponent(component: SlideComponent): component is IframeCompon
   return component.type === 'iframe';
 }
 
+function isGlassComponent(component: SlideComponent): component is GlassComponent {
+  return component.type === 'glass';
+}
+
+function isStatComponent(component: SlideComponent): component is StatComponent {
+  return component.type === 'stat';
+}
+
+function isGradientComponent(component: SlideComponent): component is GradientComponent {
+  return component.type === 'gradient';
+}
+
+function isPatternComponent(component: SlideComponent): component is PatternComponent {
+  return component.type === 'pattern';
+}
+
+function isNumberComponent(component: SlideComponent): component is NumberComponent {
+  return component.type === 'number';
+}
+
+function isAvatarComponent(component: SlideComponent): component is AvatarComponent {
+  return component.type === 'avatar';
+}
+
+function isTagComponent(component: SlideComponent): component is TagComponent {
+  return component.type === 'tag';
+}
+
 interface SlideComponentRendererProps {
   component: SlideComponent;
   isSelected?: boolean;
@@ -214,6 +249,20 @@ export function SlideComponentRenderer({
       return renderLink(component);
     } else if (isIframeComponent(component)) {
       return renderIframe(component);
+    } else if (isGlassComponent(component)) {
+      return renderGlass(component);
+    } else if (isStatComponent(component)) {
+      return renderStat(component);
+    } else if (isGradientComponent(component)) {
+      return renderGradient(component);
+    } else if (isPatternComponent(component)) {
+      return renderPattern(component);
+    } else if (isNumberComponent(component)) {
+      return renderNumber(component);
+    } else if (isAvatarComponent(component)) {
+      return renderAvatar(component);
+    } else if (isTagComponent(component)) {
+      return renderTag(component);
     }
     return null;
   };
@@ -753,41 +802,89 @@ export function SlideComponentRenderer({
     );
   };
 
-  const renderCard = (comp: CardComponent) => (
-    <div
-      style={{
-        width: '100%',
-        height: '100%',
-        backgroundColor: comp.backgroundColor,
-        borderRadius: '12px',
-        padding: '20px',
-        display: 'flex',
-        flexDirection: 'column',
-        boxShadow: comp.elevation ? `0 ${comp.elevation * 4}px ${comp.elevation * 8}px rgba(0,0,0,0.1)` : 'none',
-        border: `1px solid ${theme.colors.border}`,
-      }}
-    >
-      {comp.imageUrl && (
-        <div
-          style={{
-            width: '100%',
-            height: '120px',
-            backgroundImage: `url(${comp.imageUrl})`,
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
-            borderRadius: '8px',
-            marginBottom: '12px',
-          }}
-        />
-      )}
-      <h3 style={{ margin: '0 0 8px 0', fontSize: '18px', fontWeight: 'bold', color: comp.textColor }}>
-        {comp.title}
-      </h3>
-      <p style={{ margin: 0, fontSize: '14px', color: comp.textColor, opacity: 0.8, lineHeight: '1.5' }}>
-        {comp.content}
-      </p>
-    </div>
-  );
+  const renderCard = (comp: CardComponent) => {
+    const shadowMap = {
+      none: 'none',
+      sm: '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
+      md: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+      lg: '0 10px 15px -3px rgba(0, 0, 0, 0.1)',
+      xl: '0 20px 25px -5px rgba(0, 0, 0, 0.1)',
+    };
+
+    const getVariantStyle = (): React.CSSProperties => {
+      switch (comp.variant) {
+        case 'elevated':
+          return {
+            backgroundColor: comp.backgroundColor || theme.colors.muted,
+            boxShadow: shadowMap[comp.shadow || 'md'],
+          };
+        case 'outlined':
+          return {
+            backgroundColor: 'transparent',
+            border: `${comp.borderWidth || 1}px solid ${comp.borderColor || theme.colors.border}`,
+          };
+        case 'filled':
+          return {
+            backgroundColor: comp.backgroundColor || theme.colors.primary,
+          };
+        case 'glass':
+          return {
+            backgroundColor: comp.backgroundColor || `${theme.colors.primary}15`,
+            backdropFilter: `blur(${comp.blur || 10}px)`,
+            border: `${comp.borderWidth || 1}px solid ${comp.borderColor || `${theme.colors.primary}30`}`,
+          };
+        default:
+          return {};
+      }
+    };
+
+    return (
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          borderRadius: `${comp.borderRadius}px`,
+          padding: `${comp.padding}px`,
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'auto',
+          ...getVariantStyle(),
+        }}
+      >
+        {comp.children && comp.children.length > 0 ? (
+          <div style={{ width: '100%', height: '100%', position: 'relative' }}>
+            {comp.children.map((child) => (
+              <SlideComponentRenderer
+                key={child.id}
+                component={child}
+                style={{ position: 'absolute', left: child.x, top: child.y }}
+              />
+            ))}
+          </div>
+        ) : (
+          <div
+            style={{
+              flex: 1,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: theme.colors.foreground,
+              fontSize: '14px',
+              opacity: 0.7,
+            }}
+          >
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ fontSize: '32px', marginBottom: '8px' }}>🃏</div>
+              <div>卡片容器</div>
+              <div style={{ fontSize: '12px', marginTop: '4px' }}>
+                {comp.variant}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
 
   const renderBadge = (comp: BadgeComponent) => {
     const sizeStyles = {
@@ -1035,6 +1132,426 @@ export function SlideComponentRenderer({
       )}
     </div>
   );
+
+  const renderGlass = (comp: GlassComponent) => (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        backgroundColor: comp.backgroundColor,
+        backdropFilter: `blur(${comp.blur}px)`,
+        border: `${comp.borderWidth}px solid ${comp.borderColor}`,
+        borderRadius: `${comp.borderRadius}px`,
+        padding: '24px',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'center',
+        alignItems: 'center',
+      }}
+    >
+      {comp.children && comp.children.length > 0 ? (
+        <div style={{ width: '100%', height: '100%' }}>
+          {comp.children.map((child) => (
+            <SlideComponentRenderer
+              key={child.id}
+              component={child}
+              style={{ position: 'absolute', left: child.x, top: child.y }}
+            />
+          ))}
+        </div>
+      ) : (
+        <div
+          style={{
+            textAlign: 'center',
+            color: theme.colors.foreground,
+            fontSize: '14px',
+            opacity: 0.7,
+          }}
+        >
+          <div style={{ fontSize: '32px', marginBottom: '8px' }}>💎</div>
+          <div>玻璃态容器</div>
+        </div>
+      )}
+    </div>
+  );
+
+  const renderStat = (comp: StatComponent) => {
+    const sizeMap = {
+      sm: { value: '24px', label: '12px' },
+      md: { value: '36px', label: '14px' },
+      lg: { value: '48px', label: '16px' },
+      xl: { value: '64px', label: '18px' },
+    };
+
+    const trendIcons = {
+      up: '↑',
+      down: '↓',
+      neutral: '→',
+    };
+
+    const size = sizeMap[comp.size];
+
+    return (
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '8px',
+          padding: '16px',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'baseline',
+            gap: '8px',
+            fontSize: size.value,
+            fontWeight: 'bold',
+            color: comp.color,
+          }}
+        >
+          {comp.prefix && (
+            <span style={{ fontSize: `calc(${size.value} * 0.7)` }}>
+              {comp.prefix}
+            </span>
+          )}
+          <span>{comp.value}</span>
+          {comp.suffix && (
+            <span style={{ fontSize: `calc(${size.value} * 0.7)` }}>
+              {comp.suffix}
+            </span>
+          )}
+          {comp.trend && (
+            <span
+              style={{
+                fontSize: `calc(${size.value} * 0.6)`,
+                color: comp.trend === 'up' ? '#10b981' : comp.trend === 'down' ? '#ef4444' : comp.color,
+              }}
+            >
+              {trendIcons[comp.trend]}
+            </span>
+          )}
+        </div>
+        <div
+          style={{
+            fontSize: size.label,
+            color: theme.colors.foreground,
+            opacity: 0.8,
+            textAlign: 'center',
+          }}
+        >
+          {comp.label}
+        </div>
+      </div>
+    );
+  };
+
+  const renderGradient = (comp: GradientComponent) => {
+    const getGradientStyle = () => {
+      const colors = comp.colors.join(', ');
+
+      switch (comp.style) {
+        case 'linear':
+          switch (comp.direction) {
+            case 'to-right':
+              return `linear-gradient(90deg, ${colors})`;
+            case 'to-left':
+              return `linear-gradient(270deg, ${colors})`;
+            case 'to-bottom':
+              return `linear-gradient(180deg, ${colors})`;
+            case 'to-top':
+              return `linear-gradient(0deg, ${colors})`;
+            case 'diagonal':
+              return `linear-gradient(135deg, ${colors})`;
+            default:
+              return `linear-gradient(90deg, ${colors})`;
+          }
+        case 'radial':
+          return `radial-gradient(circle, ${colors})`;
+        case 'conic':
+          return `conic-gradient(${colors})`;
+        default:
+          return `linear-gradient(90deg, ${colors})`;
+      }
+    };
+
+    return (
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          background: getGradientStyle(),
+        }}
+      />
+    );
+  };
+
+  const renderPattern = (comp: PatternComponent) => {
+    const createPatternSVG = () => {
+      const size = comp.size;
+      const color = comp.color;
+      const opacity = comp.opacity;
+
+      let patternElement = '';
+
+      switch (comp.pattern) {
+        case 'dots':
+          patternElement = `<circle cx="${size / 2}" cy="${size / 2}" r="${size / 6}" fill="${color}" opacity="${opacity}"/>`;
+          break;
+        case 'grid':
+          patternElement = `
+            <path d="M ${size} 0 L 0 0 0 ${size}" fill="none" stroke="${color}" stroke-width="1" opacity="${opacity}"/>
+          `;
+          break;
+        case 'lines':
+          patternElement = `
+            <line x1="0" y1="${size / 2}" x2="${size}" y2="${size / 2}" stroke="${color}" stroke-width="2" opacity="${opacity}"/>
+          `;
+          break;
+        case 'zigzag':
+          patternElement = `
+            <polyline points="0,${size / 2} ${size / 4},0 ${size / 2},${size / 2} ${3 * size / 4},${size} ${size},${size / 2}"
+                      fill="none" stroke="${color}" stroke-width="2" opacity="${opacity}"/>
+          `;
+          break;
+        case 'waves':
+          patternElement = `
+            <path d="M0,${size / 2} Q${size / 4},0 ${size / 2},${size / 2} T${size},${size / 2}"
+                  fill="none" stroke="${color}" stroke-width="2" opacity="${opacity}"/>
+          `;
+          break;
+        case 'circles':
+          patternElement = `
+            <circle cx="${size / 2}" cy="${size / 2}" r="${size / 3}" fill="none" stroke="${color}" stroke-width="2" opacity="${opacity}"/>
+          `;
+          break;
+        case 'triangles':
+          patternElement = `
+            <polygon points="${size / 2},0 ${size},${size} 0,${size}" fill="none" stroke="${color}" stroke-width="2" opacity="${opacity}"/>
+          `;
+          break;
+      }
+
+      return `data:image/svg+xml;base64,${btoa(`
+        <svg width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <pattern id="pattern" x="0" y="0" width="${size}" height="${size}" patternUnits="userSpaceOnUse">
+              ${patternElement}
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#pattern)" transform="rotate(${comp.rotation || 0})"/>
+        </svg>
+      `)}`;
+    };
+
+    return (
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          backgroundImage: `url(${createPatternSVG()})`,
+        }}
+      />
+    );
+  };
+
+  const renderNumber = (comp: NumberComponent) => {
+    const sizeMap = {
+      sm: { value: '24px', label: '12px' },
+      md: { value: '36px', label: '14px' },
+      lg: { value: '48px', label: '16px' },
+      xl: { value: '64px', label: '18px' },
+      display: { value: '96px', label: '20px' },
+    };
+
+    const weightMap = {
+      normal: '400',
+      medium: '500',
+      bold: '700',
+      heavy: '900',
+    };
+
+    const size = sizeMap[comp.size];
+
+    const getDecorationStyle = (): React.CSSProperties => {
+      if (comp.decoration === 'underline') {
+        return { textDecoration: 'underline' };
+      } else if (comp.decoration === 'circle') {
+        return {
+          border: `3px solid ${comp.color}`,
+          borderRadius: '50%',
+          padding: '16px',
+          display: 'inline-block',
+        };
+      } else if (comp.decoration === 'brackets') {
+        return {
+          padding: '0 12px',
+          borderLeft: `3px solid ${comp.color}`,
+          borderRight: `3px solid ${comp.color}`,
+          display: 'inline-block',
+        };
+      }
+      return {};
+    };
+
+    return (
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '12px',
+          padding: '16px',
+        }}
+      >
+        <div
+          style={{
+            fontSize: size.value,
+            fontWeight: weightMap[comp.weight],
+            color: comp.color,
+            textAlign: 'center',
+            ...getDecorationStyle(),
+          }}
+        >
+          {comp.value}
+        </div>
+        <div
+          style={{
+            fontSize: size.label,
+            color: theme.colors.foreground,
+            opacity: 0.8,
+            textAlign: 'center',
+          }}
+        >
+          {comp.label}
+        </div>
+      </div>
+    );
+  };
+
+  const renderAvatar = (comp: AvatarComponent) => {
+    const shapeStyles = {
+      circle: '50%',
+      rounded: '12px',
+      square: '0',
+    };
+
+    const statusColors = {
+      online: '#10b981',
+      offline: '#6b7280',
+      busy: '#ef4444',
+      away: '#f59e0b',
+    };
+
+    return (
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <div
+          style={{
+            width: comp.size,
+            height: comp.size,
+            borderRadius: shapeStyles[comp.shape],
+            backgroundColor: theme.colors.muted,
+            backgroundImage: comp.src ? `url(${comp.src})` : 'none',
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: `${comp.size * 0.4}px`,
+            fontWeight: 'bold',
+            color: theme.colors.primary,
+            position: 'relative',
+          }}
+        >
+          {!comp.src && comp.fallback}
+          {comp.status && (
+            <div
+              style={{
+                position: 'absolute',
+                bottom: '-2px',
+                right: '-2px',
+                width: comp.size * 0.25,
+                height: comp.size * 0.25,
+                borderRadius: '50%',
+                backgroundColor: statusColors[comp.status],
+                border: '2px solid white',
+              }}
+            />
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const renderTag = (comp: TagComponent) => {
+    const sizeMap = {
+      sm: { padding: '4px 10px', fontSize: '12px' },
+      md: { padding: '6px 14px', fontSize: '14px' },
+      lg: { padding: '8px 18px', fontSize: '16px' },
+    };
+
+    const size = sizeMap[comp.size];
+    const isVertical = comp.direction === 'vertical';
+
+    return (
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          display: 'flex',
+          flexDirection: isVertical ? 'column' : 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: `${comp.gap}px`,
+          padding: '12px',
+          flexWrap: 'wrap',
+        }}
+      >
+        {comp.tags.map((tag, index) => {
+          let tagStyle: React.CSSProperties = {
+            padding: size.padding,
+            fontSize: size.fontSize,
+            fontWeight: '600',
+            borderRadius: '6px',
+            whiteSpace: 'nowrap',
+          };
+
+          switch (tag.variant) {
+            case 'solid':
+              tagStyle = { ...tagStyle, backgroundColor: tag.color, color: '#ffffff' };
+              break;
+            case 'outline':
+              tagStyle = { ...tagStyle, border: `2px solid ${tag.color}`, color: tag.color };
+              break;
+            case 'soft':
+              tagStyle = { ...tagStyle, backgroundColor: `${tag.color}20`, color: tag.color };
+              break;
+          }
+
+          return (
+            <div key={index} style={tagStyle}>
+              {tag.label}
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
 
   // 获取动画类名
   const getAnimationClass = () => {

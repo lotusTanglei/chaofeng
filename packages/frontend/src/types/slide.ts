@@ -21,7 +21,14 @@ export type ComponentType =
   | 'list'
   | 'quote'
   | 'link'
-  | 'iframe';
+  | 'iframe'
+  | 'glass'        // ⭐ 新增：玻璃态卡片
+  | 'stat'         // ⭐ 新增：统计数字
+  | 'gradient'     // ⭐ 新增：渐变背景
+  | 'pattern'      // ⭐ 新增：几何图案
+  | 'number'       // ⭐ 新增：数字强调
+  | 'avatar'       // ⭐ 新增：头像
+  | 'tag';         // ⭐ 新增：标签组
 
 // 动画类型
 export type AnimationType =
@@ -215,17 +222,6 @@ export interface TimelineComponent extends BaseComponent {
   lineColor: string;
 }
 
-// 卡片组件
-export interface CardComponent extends BaseComponent {
-  type: 'card';
-  title: string;
-  content: string;
-  imageUrl?: string;
-  backgroundColor: string;
-  textColor: string;
-  elevation?: number;
-}
-
 // 徽章组件
 export interface BadgeComponent extends BaseComponent {
   type: 'badge';
@@ -301,19 +297,30 @@ export type SlideComponent =
   | MarkdownComponent
   | AudioComponent
   | ButtonComponent
+  | ButtonComponentEnhanced
   | IconComponent
+  | IconComponentEnhanced
   | DividerComponent
+  | DividerComponentEnhanced
   | TableComponent
   | ProgressComponent
   | TimelineComponent
   | CardComponent
   | BadgeComponent
+  | BadgeComponentEnhanced
   | RatingComponent
   | QRCodeComponent
   | ListComponent
   | QuoteComponent
   | LinkComponent
-  | IframeComponent;
+  | IframeComponent
+  | GlassComponent        // ⭐ 新增
+  | StatComponent          // ⭐ 新增
+  | GradientComponent      // ⭐ 新增
+  | PatternComponent       // ⭐ 新增
+  | NumberComponent        // ⭐ 新增
+  | AvatarComponent        // ⭐ 新增
+  | TagComponent;          // ⭐ 新增
 
 // 幻灯片页面
 export interface Slide {
@@ -361,7 +368,7 @@ export interface SlideTheme {
 }
 
 // 组件分类
-export type ComponentCategory = 'text' | 'media' | 'shape' | 'decoration' | 'interactive' | 'advanced';
+export type ComponentCategory = 'text' | 'media' | 'shape' | 'decoration' | 'interactive' | 'advanced' | 'data' | 'background';
 
 // 组件模板
 export interface ComponentTemplate {
@@ -388,4 +395,142 @@ export interface EditorHistoryItem {
   slides: Slide[];
   timestamp: number;
   description: string;
+}
+
+// ============================================
+// 新增组件接口定义
+// ============================================
+
+// 卡片组件（增强版）
+export interface CardComponent extends BaseComponent {
+  type: 'card';
+  variant: 'elevated' | 'outlined' | 'filled' | 'glass';
+  backgroundColor?: string;
+  borderColor?: string;
+  borderWidth?: number;
+  borderRadius: number;
+  shadow?: 'none' | 'sm' | 'md' | 'lg' | 'xl';
+  padding: number;
+  blur?: number; // 玻璃态模糊程度
+  children?: SlideComponent[]; // 卡片内可以包含其他组件
+}
+
+// 玻璃态组件
+export interface GlassComponent extends BaseComponent {
+  type: 'glass';
+  backgroundColor: string; // 底色，带透明度，如 'rgba(255, 255, 255, 0.1)'
+  blur: number; // 模糊程度 (px)
+  borderWidth: number;
+  borderColor: string; // 边框颜色，如 'rgba(255, 255, 255, 0.2)'
+  borderRadius: number;
+  children?: SlideComponent[];
+}
+
+// 统计数字组件
+export interface StatComponent extends BaseComponent {
+  type: 'stat';
+  value: string; // 数字值，如 "98%"
+  label: string; // 标签，如 "满意度"
+  prefix?: string; // 前缀，如 "↑"
+  suffix?: string; // 后缀，如 "+"
+  trend?: 'up' | 'down' | 'neutral'; // 趋势
+  color: string;
+  size: 'sm' | 'md' | 'lg' | 'xl';
+}
+
+// 渐变背景组件
+export interface GradientComponent extends BaseComponent {
+  type: 'gradient';
+  direction: 'to-right' | 'to-left' | 'to-bottom' | 'to-top' | 'diagonal' | 'radial';
+  colors: string[]; // 渐变色数组，如 ['#667eea', '#764ba2']
+  style: 'linear' | 'radial' | 'conic';
+}
+
+// 几何图案组件
+export interface PatternComponent extends BaseComponent {
+  type: 'pattern';
+  pattern: 'dots' | 'grid' | 'lines' | 'zigzag' | 'waves' | 'circles' | 'triangles';
+  color: string;
+  size: number; // 图案单元大小
+  opacity: number; // 透明度
+  rotation?: number; // 旋转角度
+}
+
+// 数字强调组件
+export interface NumberComponent extends BaseComponent {
+  type: 'number';
+  value: string;
+  label: string;
+  size: 'sm' | 'md' | 'lg' | 'xl' | 'display'; // display 是超大号
+  color: string;
+  weight: 'normal' | 'medium' | 'bold' | 'heavy';
+  decoration?: 'underline' | 'circle' | 'brackets';
+}
+
+// 头像组件
+export interface AvatarComponent extends BaseComponent {
+  type: 'avatar';
+  src?: string;
+  size: number;
+  shape: 'circle' | 'rounded' | 'square';
+  fallback?: string; // 头像文字，如 "张三"
+  status?: 'online' | 'offline' | 'busy' | 'away';
+}
+
+// 标签组组件
+export interface TagComponent extends BaseComponent {
+  type: 'tag';
+  tags: Array<{
+    label: string;
+    color: string;
+    variant: 'solid' | 'outline' | 'soft';
+  }>;
+  size: 'sm' | 'md' | 'lg';
+  direction: 'horizontal' | 'vertical';
+  gap: number;
+}
+
+// 按钮组件（增强版）
+export interface ButtonComponentEnhanced extends BaseComponent {
+  type: 'button';
+  content: string;
+  variant: 'primary' | 'secondary' | 'outline' | 'ghost' | 'link';
+  size: 'sm' | 'md' | 'lg' | 'xl';
+  shape: 'rounded' | 'pill' | 'square';
+  icon?: string; // 可选图标
+  iconPosition?: 'left' | 'right';
+  backgroundColor?: string;
+  textColor?: string;
+  action?: 'link' | 'slide' | 'none';
+  linkUrl?: string;
+  targetSlide?: number;
+}
+
+// 图标组件（增强版）
+export interface IconComponentEnhanced extends BaseComponent {
+  type: 'icon';
+  name: string; // 图标名称 (使用 lucide-react 图标库)
+  size: number; // 图标大小
+  color: string;
+  variant?: 'solid' | 'outline' | 'duotone';
+}
+
+// 徽章组件（增强版）
+export interface BadgeComponentEnhanced extends BaseComponent {
+  type: 'badge';
+  content: string;
+  variant: 'solid' | 'outline' | 'soft' | 'dot';
+  color: string;
+  size: 'sm' | 'md' | 'lg';
+  shape: 'rounded' | 'pill' | 'circle';
+}
+
+// 分割线组件（增强版）
+export interface DividerComponentEnhanced extends BaseComponent {
+  type: 'divider';
+  variant: 'solid' | 'dashed' | 'dotted' | 'gradient';
+  color: string;
+  thickness: number;
+  label?: string; // 可选的文字标签
+  labelPosition?: 'start' | 'center' | 'end';
 }

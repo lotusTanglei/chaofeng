@@ -48,12 +48,14 @@ export default function EditorPage() {
   const [selectedSlideId, setSelectedSlideId] = useState<string | null>(null);
   const [selectedComponentId, setSelectedComponentId] = useState<string | null>(null);
   const [selectedComponentIds, setSelectedComponentIds] = useState<string[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [showAIDialog, setShowAIDialog] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [showPresentation, setShowPresentation] = useState(false);
   const [rightPanelTab, setRightPanelTab] = useState<'components' | 'properties' | 'theme' | 'canvas' | 'slide'>('components');
   const [projectTemplate, setProjectTemplate] = useState<Template | null>(null);
+  const [showLayoutSelector, setShowLayoutSelector] = useState(false);
   const slidesRef = useRef<Slide[]>([]);
   const slideSaveVersionRef = useRef<Record<string, number>>({});
 
@@ -226,7 +228,7 @@ export default function EditorPage() {
   }, [project, fetchSlides]);
 
   // 创建新幻灯片
-  const handleCreateSlide = async () => {
+  const handleCreateSlide = async (layout?: TemplateSlide) => {
     try {
       console.log('Creating slide with projectId:', projectId);
       console.log('Current slides count:', slides.length);
@@ -239,6 +241,34 @@ export default function EditorPage() {
           variant: 'destructive',
         });
         return;
+      }
+
+      // 如果提供了版式,使用版式的组件和样式
+      if (layout) {
+        try {
+          const content = JSON.parse(layout.content);
+          const components = content.components || [];
+
+          const newSlide = await slideAPI.createSlide(projectId, {
+            title: layout.name,
+            components,
+            background: layout.background,
+            backgroundType: (layout.backgroundType as any) || 'color',
+            backgroundPosition: layout.backgroundPosition || undefined,
+            backgroundSize: layout.backgroundSize || undefined,
+          });
+
+          updateSlidesState((currentSlides) => [...currentSlides, newSlide]);
+          setSelectedSlideId(newSlide.id);
+          setShowLayoutSelector(false);
+          toast({
+            title: '创建成功',
+            description: `已使用"${layout.name}"版式创建幻灯片`,
+          });
+          return;
+        } catch (error) {
+          console.error('使用版式创建幻灯片失败', error);
+        }
       }
 
       // 如果有模板配置，解析出来给新幻灯片使用
@@ -849,61 +879,113 @@ export default function EditorPage() {
       setIsGenerating(true);
 
       // 如果 AI 生成时选择了新的模板，更新项目关联
+      let activeTemplate: Template | null = null;
       let activeTemplateConfig: any = null;
       if (data.templateId && data.templateId !== project?.templateId) {
         try {
           const newTpl = await templateAPI.getTemplate(data.templateId);
           setProjectTemplate(newTpl);
+          activeTemplate = newTpl;
           activeTemplateConfig = JSON.parse(newTpl.themeConfig);
         } catch (e) {
           console.error('加载新模板配置失败', e);
         }
       } else if (projectTemplate) {
+        activeTemplate = projectTemplate;
         try {
           activeTemplateConfig = JSON.parse(projectTemplate.themeConfig);
         } catch (e) {}
       }
 
-      // 创建幻灯片
-      for (let i = 0; i < data.slides.length; i++) {
-        const slideData = data.slides[i];
-        // 调整默认坐标和尺寸，留出安全边距，并让文本框自适应居中或对齐
-        const components: SlideComponent[] = [
-          createComponent('title', { x: 50, y: 50 }),
-          createComponent('bodyText', { x: 50, y: 150 }),
-        ];
+      // 如果有模板且有版式页,使用版式页创建幻灯片
+      if (activeTemplate && activeTemplate.slides && activeTemplate.slides.length > 0) {
+        // 遍历 AI 生成的内容和模板的版式页
+        for (let i = 0; i < data.slides.length; i++) {
+          const slideData = data.slides[i];
+          // 选择版式页 (循环使用)
+          const layoutIndex = i % activeTemplate.slides.length;
+          const layout = activeTemplate.slides[layoutIndex];
 
-        // 设置组件内容和更合理的尺寸约束
-        (components[0] as any).content = slideData.title;
-        (components[0] as any).width = 860; // 预留左右各50px边距 (960 - 100)
-        
-        // 应用模板主题颜色
-        if (activeTemplateConfig?.colors?.primary) {
-          (components[0] as any).style = {
-            ...((components[0] as any).style || {}),
-            color: activeTemplateConfig.colors.primary
-          };
+          try {
+            const layoutContent = JSON.parse(layout.content);
+            let components = layoutContent.components || [];
+
+            // 查找占位符并填充内容
+            components = components.map((comp: any) => {
+              if (comp.isPlaceholder) {
+                switch (comp.placeholderRole) {
+                  case 'title':
+                    return { ...comp, content: slideData.title };
+                  case 'subtitle':
+                    return { ...comp, content: slideData.title };
+                  case 'body':
+                    return { ...comp, content: slideData.body };
+                  case 'image':
+                    // 可以在这里添加图片生成逻辑
+                    return comp;
+                  default:
+                    return comp;
+                }
+              }
+              return comp;
+            });
+
+            const newSlide = await slideAPI.createSlide(projectId, {
+              title: layout.name,
+              components,
+              background: layout.background,
+              backgroundType: (layout.backgroundType as any) || 'color',
+              backgroundPosition: layout.backgroundPosition || undefined,
+              backgroundSize: layout.backgroundSize || undefined,
+            });
+
+            updateSlidesState((currentSlides) => [...currentSlides, newSlide]);
+          } catch (error) {
+            console.error('使用版式创建幻灯片失败', error);
+          }
         }
-        
-        (components[1] as any).content = slideData.body;
-        (components[1] as any).width = 860;
-        (components[1] as any).height = 350; // 给正文更大的高度空间
-        
-        if (activeTemplateConfig?.colors?.text) {
-          (components[1] as any).style = {
-            ...((components[1] as any).style || {}),
-            color: activeTemplateConfig.colors.text
-          };
+      } else {
+        // 如果没有模板,使用原来的逻辑
+        for (let i = 0; i < data.slides.length; i++) {
+          const slideData = data.slides[i];
+          // 调整默认坐标和尺寸，留出安全边距，并让文本框自适应居中或对齐
+          const components: SlideComponent[] = [
+            createComponent('title', { x: 50, y: 50 }),
+            createComponent('bodyText', { x: 50, y: 150 }),
+          ];
+
+          // 设置组件内容和更合理的尺寸约束
+          (components[0] as any).content = slideData.title;
+          (components[0] as any).width = 860; // 预留左右各50px边距 (960 - 100)
+
+          // 应用模板主题颜色
+          if (activeTemplateConfig?.colors?.primary) {
+            (components[0] as any).style = {
+              ...((components[0] as any).style || {}),
+              color: activeTemplateConfig.colors.primary
+            };
+          }
+
+          (components[1] as any).content = slideData.body;
+          (components[1] as any).width = 860;
+          (components[1] as any).height = 350; // 给正文更大的高度空间
+
+          if (activeTemplateConfig?.colors?.text) {
+            (components[1] as any).style = {
+              ...((components[1] as any).style || {}),
+              color: activeTemplateConfig.colors.text
+            };
+          }
+
+          const newSlide = await slideAPI.createSlide(projectId, {
+            title: slideData.title,
+            components,
+            background: activeTemplateConfig?.canvas?.background,
+            backgroundType: 'color',
+          });
+
+          updateSlidesState((currentSlides) => [...currentSlides, newSlide]);
         }
-
-        const newSlide = await slideAPI.createSlide(projectId, {
-          title: slideData.title,
-          components,
-          background: activeTemplateConfig?.canvas?.background,
-          backgroundType: 'color',
-        });
-
-        updateSlidesState((currentSlides) => [...currentSlides, newSlide]);
       }
 
       toast({
@@ -973,6 +1055,54 @@ export default function EditorPage() {
         onOpenChange={setShowAIDialog}
         onGenerated={handleAIGenerated}
       />
+
+      {/* 版式选择对话框 */}
+      {showLayoutSelector && projectTemplate && projectTemplate.slides && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="cyber-panel rounded-lg p-6 max-w-2xl w-full max-h-[80vh] overflow-y-auto">
+            <h2 className="text-xl font-bold text-gradient mb-4">选择版式</h2>
+            <div className="grid grid-cols-2 gap-4 mb-6">
+              {projectTemplate.slides.map((slide) => (
+                <div
+                  key={slide.id}
+                  onClick={() => handleCreateSlide(slide)}
+                  className="cursor-pointer p-4 rounded-lg border-2 transition-all hover:scale-105"
+                  style={{
+                    borderColor: theme.colors.border,
+                    backgroundColor: theme.colors.muted,
+                  }}
+                >
+                  <div className="aspect-video rounded mb-2 flex items-center justify-center text-4xl">
+                    {slide.layoutType === 'cover' && '📄'}
+                    {slide.layoutType === 'content' && '📝'}
+                    {slide.layoutType === 'image' && '🖼️'}
+                    {slide.layoutType === 'thank-you' && '🙏'}
+                    {!slide.layoutType && '📄'}
+                  </div>
+                  <h3 className="text-sm font-medium text-center">{slide.name}</h3>
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setShowLayoutSelector(false)}
+                className="px-4 py-2 rounded border border-gray-600 hover:bg-gray-800 transition-colors"
+              >
+                取消
+              </button>
+              <button
+                onClick={() => {
+                  setShowLayoutSelector(false);
+                  handleCreateSlide();
+                }}
+                className="px-4 py-2 rounded bg-gray-700 hover:bg-gray-600 transition-colors"
+              >
+                空白幻灯片
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 顶部工具栏 */}
       <header className="cyber-panel border-b px-6 py-4 flex items-center justify-between z-20" style={{ borderColor: theme.colors.border }}>
@@ -1056,7 +1186,13 @@ export default function EditorPage() {
             slides={slides}
             selectedSlideId={selectedSlideId}
             onSelectSlide={setSelectedSlideId}
-            onCreateSlide={handleCreateSlide}
+            onCreateSlide={() => {
+              if (projectTemplate && projectTemplate.slides && projectTemplate.slides.length > 0) {
+                setShowLayoutSelector(true);
+              } else {
+                handleCreateSlide();
+              }
+            }}
             onDeleteSlide={handleDeleteSlide}
             onDuplicateSlide={handleDuplicateSlide}
           />

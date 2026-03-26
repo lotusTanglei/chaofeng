@@ -455,12 +455,126 @@ export interface Template {
   isSystem: boolean;
   createdAt: string;
   updatedAt: string;
+  slides?: TemplateSlide[];
+}
+
+export interface TemplateSlide {
+  id: string;
+  templateId: string;
+  order: number;
+  name: string;
+  layoutType: string;
+  schemaVersion: number;
+  content: string;
+  background: string | null;
+  backgroundType: string | null;
+  backgroundPosition: string | null;
+  backgroundSize: string | null;
+  createdAt: string;
+  updatedAt: string;
+  components?: TemplateComponent[];
+}
+
+export interface TemplateComponent {
+  id: string;
+  templateSlideId: string;
+  type: string;
+  content: string | null;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation: number;
+  zIndex: number;
+  opacity: number;
+  style: string | null;
+  isPlaceholder: boolean;
+  placeholderRole: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export const templateAPI = {
   getTemplates: () => api.get<{ success: boolean; data: Template[] }>('/templates').then((res) => res.data.data),
   getTemplate: (id: string) => api.get<{ success: boolean; data: Template }>(`/templates/${id}`).then((res) => res.data.data),
+
+  createTemplate: (data: {
+    name: string;
+    description?: string;
+    thumbnail?: string;
+    themeConfig?: string;
+    isSystem?: boolean;
+  }) => api.post<{ success: boolean; data: Template }>('/templates', data).then((res) => res.data.data),
+
+  updateTemplate: (id: string, data: {
+    name?: string;
+    description?: string;
+    thumbnail?: string;
+    themeConfig?: string;
+  }) => api.put<{ success: boolean; data: Template }>(`/templates/${id}`, data).then((res) => res.data.data),
+
+  deleteTemplate: (id: string) => api.delete<{ success: boolean; message: string }>(`/templates/${id}`).then((res) => res.data),
+
+  // 版式页相关
+  createTemplateSlide: (templateId: string, data: {
+    name: string;
+    layoutType?: string;
+    content?: string;
+    background?: string;
+    backgroundType?: string;
+    backgroundPosition?: string;
+    backgroundSize?: string;
+  }) => api.post<{ success: boolean; data: TemplateSlide }>(`/templates/${templateId}/slides`, data).then((res) => res.data.data),
+
+  updateTemplateSlide: (templateId: string, slideId: string, data: {
+    name?: string;
+    layoutType?: string;
+    content?: string;
+    background?: string;
+    backgroundType?: string;
+    backgroundPosition?: string;
+    backgroundSize?: string;
+  }) => api.put<{ success: boolean; data: TemplateSlide }>(`/templates/${templateId}/slides/${slideId}`, data).then((res) => res.data.data),
+
+  deleteTemplateSlide: (templateId: string, slideId: string) =>
+    api.delete<{ success: boolean; message: string }>(`/templates/${templateId}/slides/${slideId}`).then((res) => res.data),
+
+  // 组件相关
+  createTemplateComponent: (templateId: string, slideId: string, data: {
+    type: string;
+    content?: string;
+    x: number;
+    y: number;
+    width?: number;
+    height?: number;
+    rotation?: number;
+    zIndex?: number;
+    opacity?: number;
+    style?: string;
+    isPlaceholder?: boolean;
+    placeholderRole?: string;
+  }) => api.post<{ success: boolean; data: TemplateComponent }>(`/templates/${templateId}/slides/${slideId}/components`, data).then((res) => res.data.data),
+
+  updateTemplateComponent: (templateId: string, slideId: string, componentId: string, data: {
+    type?: string;
+    content?: string;
+    x?: number;
+    y?: number;
+    width?: number;
+    height?: number;
+    rotation?: number;
+    zIndex?: number;
+    opacity?: number;
+    style?: string;
+    isPlaceholder?: boolean;
+    placeholderRole?: string;
+  }) => api.put<{ success: boolean; data: TemplateComponent }>(`/templates/${templateId}/slides/${slideId}/components/${componentId}`, data).then((res) => res.data.data),
+
+  deleteTemplateComponent: (templateId: string, slideId: string, componentId: string) =>
+    api.delete<{ success: boolean; message: string }>(`/templates/${templateId}/slides/${slideId}/components/${componentId}`).then((res) => res.data),
 };
+
+export const exportAPI = {
   exportProject: (projectId: string, options: ExportOptions = {}) =>
     api.post(`/export/project/${projectId}`, options, {
       responseType: 'blob',

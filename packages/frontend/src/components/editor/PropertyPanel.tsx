@@ -12,6 +12,13 @@ import {
   Animation,
   AnimationType,
   EasingFunction,
+  GlassComponent,
+  StatComponent,
+  GradientComponent,
+  PatternComponent,
+  NumberComponent,
+  AvatarComponent,
+  TagComponent,
 } from '@/types/slide';
 import { cn } from '@/lib/utils';
 import { CyberInput, CyberButton } from '@/components/ui';
@@ -44,15 +51,44 @@ function isChartComponent(component: SlideComponent): component is ChartComponen
   return component.type === 'chart';
 }
 
+function isGlassComponent(component: SlideComponent): component is GlassComponent {
+  return component.type === 'glass';
+}
+
+function isStatComponent(component: SlideComponent): component is StatComponent {
+  return component.type === 'stat';
+}
+
+function isGradientComponent(component: SlideComponent): component is GradientComponent {
+  return component.type === 'gradient';
+}
+
+function isPatternComponent(component: SlideComponent): component is PatternComponent {
+  return component.type === 'pattern';
+}
+
+function isNumberComponent(component: SlideComponent): component is NumberComponent {
+  return component.type === 'number';
+}
+
+function isAvatarComponent(component: SlideComponent): component is AvatarComponent {
+  return component.type === 'avatar';
+}
+
+function isTagComponent(component: SlideComponent): component is TagComponent {
+  return component.type === 'tag';
+}
+
 interface PropertyPanelProps {
   component: SlideComponent | null;
   onChange: (updates: Partial<SlideComponent>) => void;
   onDelete?: () => void;
   onDuplicate?: () => void;
   onLayerAction?: (action: 'bringToFront' | 'sendToBack' | 'moveUp' | 'moveDown') => void;
+  isTemplateEditor?: boolean; // 是否为模板编辑器模式
 }
 
-export function PropertyPanel({ component, onChange, onDelete, onDuplicate, onLayerAction }: PropertyPanelProps) {
+export function PropertyPanel({ component, onChange, onDelete, onDuplicate, onLayerAction, isTemplateEditor }: PropertyPanelProps) {
   const { theme } = useTheme();
 
   if (!component) {
@@ -92,6 +128,20 @@ export function PropertyPanel({ component, onChange, onDelete, onDuplicate, onLa
       return renderCodeProperties(component);
     } else if (isChartComponent(component)) {
       return renderChartProperties(component);
+    } else if (isGlassComponent(component)) {
+      return renderGlassProperties(component);
+    } else if (isStatComponent(component)) {
+      return renderStatProperties(component);
+    } else if (isGradientComponent(component)) {
+      return renderGradientProperties(component);
+    } else if (isPatternComponent(component)) {
+      return renderPatternProperties(component);
+    } else if (isNumberComponent(component)) {
+      return renderNumberProperties(component);
+    } else if (isAvatarComponent(component)) {
+      return renderAvatarProperties(component);
+    } else if (isTagComponent(component)) {
+      return renderTagProperties(component);
     }
     return null;
   };
@@ -399,6 +449,494 @@ export function PropertyPanel({ component, onChange, onDelete, onDuplicate, onLa
     </div>
   );
 
+  const renderGlassProperties = (comp: GlassComponent) => (
+    <div className="space-y-4">
+      <div>
+        <Label>背景颜色</Label>
+        <div className="flex gap-2 items-center">
+          <input
+            type="color"
+            value={comp.backgroundColor.startsWith('rgba') ? '#ffffff' : comp.backgroundColor}
+            onChange={(e) => onChange({ backgroundColor: e.target.value })}
+            className="w-10 h-10 rounded cursor-pointer border-2 border-cyan-900/50"
+          />
+          <CyberInput
+            type="text"
+            value={comp.backgroundColor}
+            onChange={(e) => onChange({ backgroundColor: e.target.value })}
+            className="flex-1 font-mono"
+          />
+        </div>
+      </div>
+
+      <div>
+        <Label>模糊度: {comp.blur}px</Label>
+        <Slider
+          value={[comp.blur]}
+          onValueChange={([value]) => onChange({ blur: value })}
+          min={0}
+          max={30}
+          step={1}
+          className="w-full"
+        />
+      </div>
+
+      <div>
+        <Label>边框宽度: {comp.borderWidth}px</Label>
+        <Slider
+          value={[comp.borderWidth]}
+          onValueChange={([value]) => onChange({ borderWidth: value })}
+          min={0}
+          max={5}
+          step={0.5}
+          className="w-full"
+        />
+      </div>
+
+      <div>
+        <Label>边框颜色</Label>
+        <div className="flex gap-2 items-center">
+          <input
+            type="color"
+            value={comp.borderColor.startsWith('rgba') ? '#ffffff' : comp.borderColor}
+            onChange={(e) => onChange({ borderColor: e.target.value })}
+            className="w-10 h-10 rounded cursor-pointer border-2 border-cyan-900/50"
+          />
+          <CyberInput
+            type="text"
+            value={comp.borderColor}
+            onChange={(e) => onChange({ borderColor: e.target.value })}
+            className="flex-1 font-mono"
+          />
+        </div>
+      </div>
+
+      <div>
+        <Label>圆角: {comp.borderRadius}px</Label>
+        <Slider
+          value={[comp.borderRadius]}
+          onValueChange={([value]) => onChange({ borderRadius: value })}
+          min={0}
+          max={50}
+          step={1}
+          className="w-full"
+        />
+      </div>
+    </div>
+  );
+
+  const renderStatProperties = (comp: StatComponent) => (
+    <div className="space-y-4">
+      <div>
+        <Label>数值</Label>
+        <CyberInput
+          type="text"
+          value={comp.value}
+          onChange={(e) => onChange({ value: e.target.value })}
+          placeholder="98%"
+        />
+      </div>
+
+      <div>
+        <Label>标签</Label>
+        <CyberInput
+          type="text"
+          value={comp.label}
+          onChange={(e) => onChange({ label: e.target.value })}
+          placeholder="完成率"
+        />
+      </div>
+
+      <div>
+        <Label>前缀</Label>
+        <CyberInput
+          type="text"
+          value={comp.prefix || ''}
+          onChange={(e) => onChange({ prefix: e.target.value || undefined })}
+          placeholder="↑"
+        />
+      </div>
+
+      <div>
+        <Label>后缀</Label>
+        <CyberInput
+          type="text"
+          value={comp.suffix || ''}
+          onChange={(e) => onChange({ suffix: e.target.value || undefined })}
+          placeholder="+"
+        />
+      </div>
+
+      <div>
+        <Label>趋势</Label>
+        <select
+          value={comp.trend || 'neutral'}
+          onChange={(e) => onChange({ trend: e.target.value as any })}
+          className="cyber-input w-full rounded-lg px-3 py-2 text-sm"
+        >
+          <option value="up">上升 ↑</option>
+          <option value="down">下降 ↓</option>
+          <option value="neutral">持平 →</option>
+        </select>
+      </div>
+
+      <div>
+        <Label>颜色</Label>
+        <div className="flex gap-2 items-center">
+          <input
+            type="color"
+            value={comp.color}
+            onChange={(e) => onChange({ color: e.target.value })}
+            className="w-10 h-10 rounded cursor-pointer border-2 border-cyan-900/50"
+          />
+          <CyberInput
+            type="text"
+            value={comp.color}
+            onChange={(e) => onChange({ color: e.target.value })}
+            className="flex-1 font-mono"
+          />
+        </div>
+      </div>
+
+      <div>
+        <Label>尺寸</Label>
+        <select
+          value={comp.size}
+          onChange={(e) => onChange({ size: e.target.value as any })}
+          className="cyber-input w-full rounded-lg px-3 py-2 text-sm"
+        >
+          <option value="sm">小</option>
+          <option value="md">中</option>
+          <option value="lg">大</option>
+          <option value="xl">特大</option>
+        </select>
+      </div>
+    </div>
+  );
+
+  const renderGradientProperties = (comp: GradientComponent) => (
+    <div className="space-y-4">
+      <div>
+        <Label>渐变方向</Label>
+        <select
+          value={comp.direction}
+          onChange={(e) => onChange({ direction: e.target.value as any })}
+          className="cyber-input w-full rounded-lg px-3 py-2 text-sm"
+        >
+          <option value="to-right">向右</option>
+          <option value="to-left">向左</option>
+          <option value="to-bottom">向下</option>
+          <option value="to-top">向上</option>
+          <option value="diagonal">对角线</option>
+          <option value="radial">径向</option>
+        </select>
+      </div>
+
+      <div>
+        <Label>渐变样式</Label>
+        <select
+          value={comp.style}
+          onChange={(e) => onChange({ style: e.target.value as any })}
+          className="cyber-input w-full rounded-lg px-3 py-2 text-sm"
+        >
+          <option value="linear">线性</option>
+          <option value="radial">径向</option>
+          <option value="conic">圆锥</option>
+        </select>
+      </div>
+
+      <div>
+        <Label>颜色（逗号分隔）</Label>
+        <textarea
+          value={comp.colors.join(', ')}
+          onChange={(e) => onChange({ colors: e.target.value.split(',').map(c => c.trim()) })}
+          className="cyber-input w-full rounded-lg px-3 py-2 text-sm min-h-[80px] resize-none font-mono"
+          placeholder="#667eea, #764ba2"
+        />
+      </div>
+    </div>
+  );
+
+  const renderPatternProperties = (comp: PatternComponent) => (
+    <div className="space-y-4">
+      <div>
+        <Label>图案类型</Label>
+        <select
+          value={comp.pattern}
+          onChange={(e) => onChange({ pattern: e.target.value as any })}
+          className="cyber-input w-full rounded-lg px-3 py-2 text-sm"
+        >
+          <option value="dots">圆点</option>
+          <option value="grid">网格</option>
+          <option value="lines">线条</option>
+          <option value="zigzag">锯齿</option>
+          <option value="waves">波浪</option>
+          <option value="circles">圆圈</option>
+          <option value="triangles">三角形</option>
+        </select>
+      </div>
+
+      <div>
+        <Label>颜色</Label>
+        <div className="flex gap-2 items-center">
+          <input
+            type="color"
+            value={comp.color}
+            onChange={(e) => onChange({ color: e.target.value })}
+            className="w-10 h-10 rounded cursor-pointer border-2 border-cyan-900/50"
+          />
+          <CyberInput
+            type="text"
+            value={comp.color}
+            onChange={(e) => onChange({ color: e.target.value })}
+            className="flex-1 font-mono"
+          />
+        </div>
+      </div>
+
+      <div>
+        <Label>大小: {comp.size}px</Label>
+        <Slider
+          value={[comp.size]}
+          onValueChange={([value]) => onChange({ size: value })}
+          min={5}
+          max={50}
+          step={1}
+          className="w-full"
+        />
+      </div>
+
+      <div>
+        <Label>透明度: {Math.round(comp.opacity * 100)}%</Label>
+        <Slider
+          value={[comp.opacity]}
+          onValueChange={([value]) => onChange({ opacity: value })}
+          min={0}
+          max={1}
+          step={0.05}
+          className="w-full"
+        />
+      </div>
+
+      <div>
+        <Label>旋转: {comp.rotation || 0}°</Label>
+        <Slider
+          value={[comp.rotation || 0]}
+          onValueChange={([value]) => onChange({ rotation: value })}
+          min={0}
+          max={360}
+          step={15}
+          className="w-full"
+        />
+      </div>
+    </div>
+  );
+
+  const renderNumberProperties = (comp: NumberComponent) => (
+    <div className="space-y-4">
+      <div>
+        <Label>数值</Label>
+        <CyberInput
+          type="text"
+          value={comp.value}
+          onChange={(e) => onChange({ value: e.target.value })}
+          placeholder="1,234"
+        />
+      </div>
+
+      <div>
+        <Label>标签</Label>
+        <CyberInput
+          type="text"
+          value={comp.label}
+          onChange={(e) => onChange({ label: e.target.value })}
+          placeholder="用户数量"
+        />
+      </div>
+
+      <div>
+        <Label>尺寸</Label>
+        <select
+          value={comp.size}
+          onChange={(e) => onChange({ size: e.target.value as any })}
+          className="cyber-input w-full rounded-lg px-3 py-2 text-sm"
+        >
+          <option value="sm">小</option>
+          <option value="md">中</option>
+          <option value="lg">大</option>
+          <option value="xl">特大</option>
+          <option value="display">超大</option>
+        </select>
+      </div>
+
+      <div>
+        <Label>颜色</Label>
+        <div className="flex gap-2 items-center">
+          <input
+            type="color"
+            value={comp.color}
+            onChange={(e) => onChange({ color: e.target.value })}
+            className="w-10 h-10 rounded cursor-pointer border-2 border-cyan-900/50"
+          />
+          <CyberInput
+            type="text"
+            value={comp.color}
+            onChange={(e) => onChange({ color: e.target.value })}
+            className="flex-1 font-mono"
+          />
+        </div>
+      </div>
+
+      <div>
+        <Label>字重</Label>
+        <select
+          value={comp.weight}
+          onChange={(e) => onChange({ weight: e.target.value as any })}
+          className="cyber-input w-full rounded-lg px-3 py-2 text-sm"
+        >
+          <option value="normal">正常</option>
+          <option value="medium">中等</option>
+          <option value="bold">粗体</option>
+          <option value="heavy">重体</option>
+        </select>
+      </div>
+
+      <div>
+        <Label>装饰</Label>
+        <select
+          value={comp.decoration || 'none'}
+          onChange={(e) => onChange({ decoration: e.target.value as any || undefined })}
+          className="cyber-input w-full rounded-lg px-3 py-2 text-sm"
+        >
+          <option value="none">无</option>
+          <option value="underline">下划线</option>
+          <option value="circle">圆圈</option>
+          <option value="brackets">括号</option>
+        </select>
+      </div>
+    </div>
+  );
+
+  const renderAvatarProperties = (comp: AvatarComponent) => (
+    <div className="space-y-4">
+      <div>
+        <Label>图片地址</Label>
+        <CyberInput
+          type="text"
+          value={comp.src || ''}
+          onChange={(e) => onChange({ src: e.target.value || undefined })}
+          placeholder="https://..."
+        />
+      </div>
+
+      <div>
+        <Label>大小: {comp.size}px</Label>
+        <Slider
+          value={[comp.size]}
+          onValueChange={([value]) => onChange({ size: value })}
+          min={24}
+          max={200}
+          step={4}
+          className="w-full"
+        />
+      </div>
+
+      <div>
+        <Label>形状</Label>
+        <select
+          value={comp.shape}
+          onChange={(e) => onChange({ shape: e.target.value as any })}
+          className="cyber-input w-full rounded-lg px-3 py-2 text-sm"
+        >
+          <option value="circle">圆形</option>
+          <option value="rounded">圆角</option>
+          <option value="square">方形</option>
+        </select>
+      </div>
+
+      <div>
+        <Label>头像文字</Label>
+        <CyberInput
+          type="text"
+          value={comp.fallback || ''}
+          onChange={(e) => onChange({ fallback: e.target.value || undefined })}
+          placeholder="A"
+        />
+      </div>
+
+      <div>
+        <Label>状态</Label>
+        <select
+          value={comp.status || 'offline'}
+          onChange={(e) => onChange({ status: e.target.value as any || undefined })}
+          className="cyber-input w-full rounded-lg px-3 py-2 text-sm"
+        >
+          <option value="online">在线</option>
+          <option value="offline">离线</option>
+          <option value="busy">忙碌</option>
+          <option value="away">离开</option>
+        </select>
+      </div>
+    </div>
+  );
+
+  const renderTagProperties = (comp: TagComponent) => (
+    <div className="space-y-4">
+      <div>
+        <Label>标签 (JSON)</Label>
+        <textarea
+          value={JSON.stringify(comp.tags, null, 2)}
+          onChange={(e) => {
+            try {
+              onChange({ tags: JSON.parse(e.target.value) });
+            } catch (err) {
+              // Invalid JSON, ignore
+            }
+          }}
+          className="cyber-input w-full rounded-lg px-3 py-2 text-sm min-h-[150px] resize-none font-mono"
+          placeholder='[{"label": "React", "color": "#61dafb", "variant": "outline"}]'
+        />
+      </div>
+
+      <div>
+        <Label>尺寸</Label>
+        <select
+          value={comp.size}
+          onChange={(e) => onChange({ size: e.target.value as any })}
+          className="cyber-input w-full rounded-lg px-3 py-2 text-sm"
+        >
+          <option value="sm">小</option>
+          <option value="md">中</option>
+          <option value="lg">大</option>
+        </select>
+      </div>
+
+      <div>
+        <Label>方向</Label>
+        <select
+          value={comp.direction}
+          onChange={(e) => onChange({ direction: e.target.value as any })}
+          className="cyber-input w-full rounded-lg px-3 py-2 text-sm"
+        >
+          <option value="horizontal">水平</option>
+          <option value="vertical">垂直</option>
+        </select>
+      </div>
+
+      <div>
+        <Label>间距: {comp.gap}px</Label>
+        <Slider
+          value={[comp.gap]}
+          onValueChange={([value]) => onChange({ gap: value })}
+          min={4}
+          max={24}
+          step={2}
+          className="w-full"
+        />
+      </div>
+    </div>
+  );
+
   return (
     <div className="cyber-panel p-6 h-full flex flex-col overflow-hidden">
       <h3 className="text-sm font-bold text-gradient mb-4">🎨 属性面板</h3>
@@ -626,6 +1164,52 @@ export function PropertyPanel({ component, onChange, onDelete, onDuplicate, onLa
               </>
             )}
           </div>
+
+          {/* 占位符设置 - 仅在模板编辑器模式下显示 */}
+          {isTemplateEditor && (
+            <div className="space-y-3 pt-3 border-t border-cyan-900/30">
+              <label className="block text-xs font-medium text-cyan-400">🎯 占位符设置</label>
+              <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-gray-800/50 border border-gray-700/50">
+                <span className="text-sm">设为占位符</span>
+                <button
+                  onClick={() => onChange({
+                    isPlaceholder: !(component as any).isPlaceholder,
+                    placeholderRole: (component as any).isPlaceholder ? null : ((component as any).placeholderRole || 'title')
+                  } as any)}
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                    (component as any).isPlaceholder ? 'bg-cyan-600' : 'bg-gray-600'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                      (component as any).isPlaceholder ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {(component as any).isPlaceholder && (
+                <div>
+                  <label className="block text-xs text-gray-400 mb-1">占位符角色</label>
+                  <select
+                    value={(component as any).placeholderRole || 'title'}
+                    onChange={(e) => onChange({ placeholderRole: e.target.value } as any)}
+                    className="cyber-input w-full rounded-lg px-3 py-2 text-sm"
+                  >
+                    <option value="title">标题</option>
+                    <option value="subtitle">副标题</option>
+                    <option value="body">正文</option>
+                    <option value="image">图片</option>
+                    <option value="author">作者</option>
+                    <option value="date">日期</option>
+                  </select>
+                  <p className="text-xs text-gray-500 mt-1">
+                    💡 AI 生成时会根据角色自动填充内容
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* 图层操作按钮 */}
           <div className="space-y-2">

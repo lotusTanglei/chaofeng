@@ -22,8 +22,10 @@ export function ComponentToolbar({ onAddComponent, onUploadImage, onUploadVideo,
     { id: 'text', label: '文本', icon: '📝' },
     { id: 'media', label: '媒体', icon: '🎬' },
     { id: 'shape', label: '形状', icon: '⬛' },
+    { id: 'decoration', label: '装饰', icon: '✨' },
     { id: 'interactive', label: '交互', icon: '🎯' },
-    { id: 'decorative', label: '装饰', icon: '✨' },
+    { id: 'data', label: '数据', icon: '📊' },
+    { id: 'background', label: '背景', icon: '🎨' },
     { id: 'advanced', label: '高级', icon: '⚡' },
   ];
 
@@ -31,11 +33,13 @@ export function ComponentToolbar({ onAddComponent, onUploadImage, onUploadVideo,
     if (category === 'all') return templates;
 
     const categoryMap: Record<string, string[]> = {
-      text: ['title', 'subtitle', 'bodyText', 'list', 'quote'],
-      media: ['image', 'video', 'audio'],
+      text: ['title', 'subtitle', 'bodyText', 'list', 'quote', 'number'],
+      media: ['image', 'video', 'audio', 'avatar'],
       shape: ['rectangle', 'circle', 'triangle', 'star', 'arrow'],
+      decoration: ['icon', 'divider', 'badge', 'card', 'glass', 'tag'],
       interactive: ['button', 'progress', 'rating', 'link'],
-      decorative: ['icon', 'divider', 'badge', 'card'],
+      data: ['stat'],
+      background: ['gradient', 'pattern'],
       advanced: ['markdown', 'code', 'chart', 'table', 'timeline', 'qrcode', 'iframe'],
     };
 

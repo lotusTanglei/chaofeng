@@ -74,15 +74,59 @@ model Project {
 }
 
 model Template {
-  id          String   @id @default(cuid())
+  id          String           @id @default(cuid())
   name        String
   description String?
   thumbnail   String?
-  themeConfig String   // 存储为 JSON 字符串，包含颜色、字体等
-  isSystem    Boolean  @default(false) // 是否为系统预设模板
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  themeConfig String           // 存储为 JSON 字符串，包含颜色、字体等
+  isSystem    Boolean          @default(false) // 是否为系统预设模板
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
   projects    Project[]
+  slides      TemplateSlide[]
+}
+
+model TemplateSlide {
+  id              String              @id @default(cuid())
+  templateId      String
+  template        Template            @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  order           Int
+  name            String              // 版式名称，如"封面页"、"正文页"等
+  layoutType      String              @default("custom") // 版式类型: cover, content, image, thank-you, custom
+  schemaVersion   Int                 @default(1)
+  content         String              // 存储为 JSON 字符串，包含 components 数组
+  background      String?
+  backgroundType  String?             @default("color")
+  backgroundPosition String?          @default("center")
+  backgroundSize  String?             @default("cover")
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  components      TemplateComponent[]
+
+  @@unique([templateId, order])
+  @@index([templateId, order])
+}
+
+model TemplateComponent {
+  id              String        @id @default(cuid())
+  templateSlideId String
+  templateSlide   TemplateSlide @relation(fields: [templateSlideId], references: [id], onDelete: Cascade)
+  type            String        // 组件类型: title, bodyText, image, shape, video, audio 等
+  content         String?       // 组件内容
+  x               Float
+  y               Float
+  width           Float
+  height          Float
+  rotation        Float         @default(0)
+  zIndex          Int           @default(0)
+  opacity         Float         @default(1)
+  style           String?       // 存储为 JSON 字符串，包含样式信息
+  isPlaceholder   Boolean       @default(false) // 是否为占位符
+  placeholderRole String?       // 占位符角色: title, subtitle, body, image, author 等
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([templateSlideId])
 }
 
 model Slide {

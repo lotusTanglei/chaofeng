@@ -181,6 +181,12 @@ export default function DashboardPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <Link
+            href="/templates"
+            className="cyber-btn cyber-btn-secondary"
+          >
+            模板管理
+          </Link>
           <button
             type="button"
             onClick={() => setShowAPIKeyDialog(true)}

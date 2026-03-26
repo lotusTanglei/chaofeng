@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export const createProjectBodySchema = z.object({
   title: z.string().trim().min(1, '项目标题不能为空').max(120, '项目标题不能超过120个字符'),
+  templateId: z.string().optional(),
 });
 
 export const listProjectsQuerySchema = z.object({

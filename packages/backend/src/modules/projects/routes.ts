@@ -18,6 +18,7 @@ const projectSelect = {
   id: true,
   title: true,
   userId: true,
+  templateId: true,
   createdAt: true,
   updatedAt: true,
 } as const;
@@ -51,13 +52,14 @@ export async function projectRoutes(fastify: FastifyInstance) {
   fastify.post('/', {
     preHandler: authenticate,
   }, async (request: FastifyRequest<{ Body: CreateProjectBody }>, reply: FastifyReply) => {
-    const { title } = parseOrThrow(createProjectBodySchema, request.body);
+    const { title, templateId } = parseOrThrow(createProjectBodySchema, request.body);
     const userId = request.user.id;
 
     const project = await prisma.project.create({
       data: {
         title,
         userId,
+        templateId: templateId || null,
       },
       select: projectSelect,
     });

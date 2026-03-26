@@ -12,6 +12,7 @@ import { projectRoutes } from '@/modules/projects/routes';
 import { slideRoutes } from '@/modules/slides/routes';
 import { aiRoutes } from '@/modules/ai/routes';
 import { exportRoutes } from '@/modules/export/routes';
+import { templateRoutes } from '@/modules/template/routes';
 import { AppError, ErrorCode } from '@/errors/app-error';
 
 function createServer() {
@@ -125,6 +126,7 @@ async function registerPlugins(app: ReturnType<typeof createServer>) {
     apiApp.register(slideRoutes, { prefix: '/slides' });
     apiApp.register(aiRoutes, { prefix: '/ai' });
     apiApp.register(exportRoutes, { prefix: '/export' });
+    apiApp.register(templateRoutes, { prefix: '/templates' });
 
     apiApp.get('/test', async () => {
       return { message: 'API工作正常' };

@@ -177,10 +177,11 @@ api.interceptors.response.use(
   }
 );
 
-export type Project = {
+export interface Project {
   id: string;
   title: string;
   userId: string;
+  templateId?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -225,8 +226,8 @@ export const projectAPI = {
     }).then((res) => res.data),
   getProject: (projectId: string) =>
     api.get<Project>(`/projects/${projectId}`).then((res) => res.data),
-  createProject: (title: string) =>
-    api.post<Project>('/projects', { title }).then((res) => res.data),
+  createProject: (data: { title: string; templateId?: string }) =>
+    api.post<Project>('/projects', data).then((res) => res.data),
   renameProject: (projectId: string, title: string) =>
     api.put<Project>(`/projects/${projectId}`, { title }).then((res) => res.data),
   deleteProject: (projectId: string) =>
@@ -445,7 +446,21 @@ export type ExportOptions = {
   transition?: 'none' | 'fade' | 'slide' | 'convex' | 'concave' | 'zoom';
 };
 
-export const exportAPI = {
+export interface Template {
+  id: string;
+  name: string;
+  description: string | null;
+  thumbnail: string | null;
+  themeConfig: string;
+  isSystem: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const templateAPI = {
+  getTemplates: () => api.get<{ success: boolean; data: Template[] }>('/templates').then((res) => res.data.data),
+  getTemplate: (id: string) => api.get<{ success: boolean; data: Template }>(`/templates/${id}`).then((res) => res.data.data),
+};
   exportProject: (projectId: string, options: ExportOptions = {}) =>
     api.post(`/export/project/${projectId}`, options, {
       responseType: 'blob',

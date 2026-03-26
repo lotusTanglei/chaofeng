@@ -61,14 +61,28 @@ model Project {
   id             String   @id @default(cuid())
   title          String
   userId         String
+  templateId     String?
   isPublished    Boolean  @default(false)
   currentVersion Int      @default(1)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
   user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  template       Template? @relation(fields: [templateId], references: [id])
   slides         Slide[]
 
   @@index([userId, updatedAt])
+}
+
+model Template {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  thumbnail   String?
+  themeConfig String   // 存储为 JSON 字符串，包含颜色、字体等
+  isSystem    Boolean  @default(false) // 是否为系统预设模板
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  projects    Project[]
 }
 
 model Slide {

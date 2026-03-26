@@ -6,9 +6,11 @@ import { useParams, useRouter } from 'next/navigation';
 import {
   ApiClientError,
   Project,
+  Template,
   projectAPI,
   slideAPI,
   exportAPI,
+  templateAPI,
   type GeneratedPresentation,
 } from '@/lib/api';
 import { Slide, SlideComponent } from '@/types/slide';
@@ -45,13 +47,13 @@ export default function EditorPage() {
   const [slides, setSlides] = useState<Slide[]>([]);
   const [selectedSlideId, setSelectedSlideId] = useState<string | null>(null);
   const [selectedComponentId, setSelectedComponentId] = useState<string | null>(null);
-  const [selectedComponentIds, setSelectedComponentIds] = useState<string[]>([]); // 支持多选
-  const [isLoading, setIsLoading] = useState(true);
+  const [selectedComponentIds, setSelectedComponentIds] = useState<string[]>([]);
   const [showAIDialog, setShowAIDialog] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [showPresentation, setShowPresentation] = useState(false);
   const [rightPanelTab, setRightPanelTab] = useState<'components' | 'properties' | 'theme' | 'canvas' | 'slide'>('components');
+  const [projectTemplate, setProjectTemplate] = useState<Template | null>(null);
   const slidesRef = useRef<Slide[]>([]);
   const slideSaveVersionRef = useRef<Record<string, number>>({});
 
@@ -153,6 +155,16 @@ export default function EditorPage() {
       setIsLoading(true);
       const target = await projectAPI.getProject(projectId);
       setProject(target);
+
+      // 如果项目关联了模板，加载模板配置
+      if (target.templateId) {
+        try {
+          const tpl = await templateAPI.getTemplate(target.templateId);
+          setProjectTemplate(tpl);
+        } catch (e) {
+          console.error('加载项目模板失败', e);
+        }
+      }
     } catch (error) {
       console.error('获取项目失败', error);
       const message = error instanceof Error ? error.message : '无法加载项目数据';
@@ -229,9 +241,19 @@ export default function EditorPage() {
         return;
       }
 
+      // 如果有模板配置，解析出来给新幻灯片使用
+      let templateConfig: any = null;
+      if (projectTemplate) {
+        try {
+          templateConfig = JSON.parse(projectTemplate.themeConfig);
+        } catch (e) {}
+      }
+
       const newSlide = await slideAPI.createSlide(projectId, {
         title: `幻灯片 ${slides.length + 1}`,
         components: [],
+        background: templateConfig?.canvas?.background,
+        backgroundType: 'color',
       });
 
       console.log('Slide created successfully:', newSlide);
@@ -822,9 +844,25 @@ export default function EditorPage() {
   };
 
   // AI 生成完成
-  const handleAIGenerated = async (data: GeneratedPresentation) => {
+  const handleAIGenerated = async (data: GeneratedPresentation & { templateId?: string }) => {
     try {
       setIsGenerating(true);
+
+      // 如果 AI 生成时选择了新的模板，更新项目关联
+      let activeTemplateConfig: any = null;
+      if (data.templateId && data.templateId !== project?.templateId) {
+        try {
+          const newTpl = await templateAPI.getTemplate(data.templateId);
+          setProjectTemplate(newTpl);
+          activeTemplateConfig = JSON.parse(newTpl.themeConfig);
+        } catch (e) {
+          console.error('加载新模板配置失败', e);
+        }
+      } else if (projectTemplate) {
+        try {
+          activeTemplateConfig = JSON.parse(projectTemplate.themeConfig);
+        } catch (e) {}
+      }
 
       // 创建幻灯片
       for (let i = 0; i < data.slides.length; i++) {
@@ -839,13 +877,30 @@ export default function EditorPage() {
         (components[0] as any).content = slideData.title;
         (components[0] as any).width = 860; // 预留左右各50px边距 (960 - 100)
         
+        // 应用模板主题颜色
+        if (activeTemplateConfig?.colors?.primary) {
+          (components[0] as any).style = {
+            ...((components[0] as any).style || {}),
+            color: activeTemplateConfig.colors.primary
+          };
+        }
+        
         (components[1] as any).content = slideData.body;
         (components[1] as any).width = 860;
         (components[1] as any).height = 350; // 给正文更大的高度空间
+        
+        if (activeTemplateConfig?.colors?.text) {
+          (components[1] as any).style = {
+            ...((components[1] as any).style || {}),
+            color: activeTemplateConfig.colors.text
+          };
+        }
 
         const newSlide = await slideAPI.createSlide(projectId, {
           title: slideData.title,
           components,
+          background: activeTemplateConfig?.canvas?.background,
+          backgroundType: 'color',
         });
 
         updateSlidesState((currentSlides) => [...currentSlides, newSlide]);

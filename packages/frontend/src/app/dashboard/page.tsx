@@ -3,7 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Project, projectAPI } from '@/lib/api';
+import { Project, Template, projectAPI, templateAPI } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth-store';
 import { useToast } from '@/hooks/use-toast';
 import { APIKeyDialog } from '@/components/dashboard/APIKeyDialog';
@@ -20,6 +20,8 @@ export default function DashboardPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [newTitle, setNewTitle] = useState('');
+  const [templates, setTemplates] = useState<Template[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
   const [showAPIKeyDialog, setShowAPIKeyDialog] = useState(false);
 
   const hasPrev = useMemo(() => page > 1, [page]);
@@ -52,6 +54,15 @@ export default function DashboardPage() {
         return;
       }
       await loadProjects(1);
+      try {
+        const tpls = await templateAPI.getTemplates();
+        setTemplates(tpls);
+        if (tpls.length > 0) {
+          setSelectedTemplateId(tpls[0].id);
+        }
+      } catch (err) {
+        console.error('Failed to load templates', err);
+      }
     };
     void init();
   }, [checkAuth, loadProjects, router]);
@@ -70,7 +81,10 @@ export default function DashboardPage() {
 
     setIsSubmitting(true);
     try {
-      await projectAPI.createProject(title);
+      await projectAPI.createProject({ 
+        title, 
+        templateId: selectedTemplateId || undefined 
+      });
       setNewTitle('');
       await loadProjects(1);
       toast({
@@ -190,23 +204,49 @@ export default function DashboardPage() {
         onOpenChange={setShowAPIKeyDialog} 
       />
 
-      {/* 创建项目表单 */}
+      {/* 创建项目表单与模板选择 */}
       <div className="cyber-panel p-6 mb-6 scan-rectangle">
-        <form onSubmit={handleCreate} className="flex gap-3">
-          <input
-            value={newTitle}
-            onChange={(event) => setNewTitle(event.target.value)}
-            placeholder="输入新项目名称..."
-            className="flex-1 cyber-input rounded-lg px-4 py-3"
-            disabled={isSubmitting}
-          />
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="cyber-btn"
-          >
-            {isSubmitting ? '创建中...' : '创建项目'}
-          </button>
+        <h2 className="text-lg font-bold text-white mb-4">新建演示文稿</h2>
+        <form onSubmit={handleCreate} className="flex flex-col gap-4">
+          <div className="flex gap-3">
+            <input
+              value={newTitle}
+              onChange={(event) => setNewTitle(event.target.value)}
+              placeholder="输入新项目名称..."
+              className="flex-1 cyber-input rounded-lg px-4 py-3"
+              disabled={isSubmitting}
+            />
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="cyber-btn"
+            >
+              {isSubmitting ? '创建中...' : '创建项目'}
+            </button>
+          </div>
+
+          {/* 模板选择区 */}
+          {templates.length > 0 && (
+            <div className="mt-2">
+              <p className="text-sm text-gray-400 mb-3">选择基础模板：</p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                {templates.map(tpl => (
+                  <div 
+                    key={tpl.id}
+                    onClick={() => setSelectedTemplateId(tpl.id)}
+                    className={`p-4 rounded-lg border-2 cursor-pointer transition-all ${
+                      selectedTemplateId === tpl.id 
+                        ? 'border-neon-cyan bg-cyan-950/30 shadow-[0_0_15px_rgba(0,255,204,0.2)]' 
+                        : 'border-cyan-900/30 hover:border-cyan-700/50 bg-black/40'
+                    }`}
+                  >
+                    <h3 className="text-white font-medium mb-1">{tpl.name}</h3>
+                    <p className="text-xs text-gray-500 line-clamp-2">{tpl.description}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </form>
       </div>
 

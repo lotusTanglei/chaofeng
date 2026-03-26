@@ -1,6 +1,6 @@
 # Tasks
 
-- [ ] Task 1: 扩展后端 `Template` 数据库模型及模块
+- [x] Task 1: 扩展后端 `Template` 数据库模型及模块
   - [ ] SubTask 1.1: 在 `prisma/schema.prisma` 中新增 `Template` 模型，并关联到项目。
   - [ ] SubTask 1.2: 运行数据库迁移并初始化基础模板数据（如：默认暗色、极简亮色、赛博朋克）。
   - [ ] SubTask 1.3: 实现简单的模板查询 API。

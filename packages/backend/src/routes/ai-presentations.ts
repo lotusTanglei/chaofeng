@@ -1,0 +1,349 @@
+/**
+ * AI演示文稿API路由
+ */
+
+import { FastifyInstance } from 'fastify';
+import { PrismaClient } from '@prisma/client';
+import type { AIPresentation, AISlide, PresentationMetadata } from '../types/ai-presentation';
+
+const prisma = new PrismaClient();
+
+export async function aiPresentationRoutes(fastify: FastifyInstance) {
+  // 获取所有AI演示文稿
+  fastify.get('/ai-presentations', async (request, reply) => {
+    try {
+      const presentations = await prisma.aIPresentation.findMany({
+        include: {
+          slides: {
+            orderBy: { order: 'asc' },
+          },
+        },
+        orderBy: { updatedAt: 'desc' },
+      });
+
+      // 解析JSON字段
+      const parsedPresentations = presentations.map(presentation => ({
+        ...presentation,
+        metadata: presentation.metadata ? JSON.parse(presentation.metadata) : undefined,
+        slides: presentation.slides.map(slide => ({
+          ...slide,
+          annotations: JSON.parse(slide.annotations),
+        })),
+      }));
+
+      return reply.send(parsedPresentations);
+    } catch (error) {
+      fastify.log.error('获取AI演示文稿失败:', error);
+      return reply.status(500).send({
+        error: '获取AI演示文稿失败',
+        message: error instanceof Error ? error.message : '未知错误',
+      });
+    }
+  });
+
+  // 获取单个AI演示文稿
+  fastify.get<{ Params: { id: string } }>(
+    '/ai-presentations/:id',
+    async (request, reply) => {
+      try {
+        const { id } = request.params;
+
+        const presentation = await prisma.aIPresentation.findUnique({
+          where: { id },
+          include: {
+            slides: {
+              orderBy: { order: 'asc' },
+            },
+          },
+        });
+
+        if (!presentation) {
+          return reply.status(404).send({
+            error: 'AI演示文稿不存在',
+          });
+        }
+
+        // 解析JSON字段
+        const parsedPresentation = {
+          ...presentation,
+          metadata: presentation.metadata ? JSON.parse(presentation.metadata) : undefined,
+          slides: presentation.slides.map(slide => ({
+            ...slide,
+            annotations: JSON.parse(slide.annotations),
+          })),
+        };
+
+        return reply.send(parsedPresentation);
+      } catch (error) {
+        fastify.log.error('获取AI演示文稿失败:', error);
+        return reply.status(500).send({
+          error: '获取AI演示文稿失败',
+          message: error instanceof Error ? error.message : '未知错误',
+        });
+      }
+    }
+  );
+
+  // 创建AI演示文稿
+  fastify.post<{
+    Body: {
+      title: string;
+      description?: string;
+      styleId: string;
+      metadata?: PresentationMetadata;
+      slides: Array<{
+        html: string;
+        css: string;
+        js?: string;
+        title: string;
+        description?: string;
+        annotations: any[];
+      }>;
+    };
+  }>('/ai-presentations', async (request, reply) => {
+    try {
+      const body = request.body;
+
+      const presentation = await prisma.aIPresentation.create({
+        data: {
+          title: body.title,
+          description: body.description,
+          styleId: body.styleId,
+          metadata: body.metadata ? JSON.stringify(body.metadata) : null,
+          slides: {
+            create: body.slides.map((slide, index) => ({
+              order: index,
+              html: slide.html,
+              css: slide.css,
+              js: slide.js,
+              title: slide.title,
+              description: slide.description,
+              annotations: JSON.stringify(slide.annotations),
+            })),
+          },
+        },
+        include: {
+          slides: true,
+        },
+      });
+
+      // 解析JSON字段返回
+      const parsedPresentation = {
+        ...presentation,
+        metadata: presentation.metadata ? JSON.parse(presentation.metadata) : undefined,
+        slides: presentation.slides.map(slide => ({
+          ...slide,
+          annotations: JSON.parse(slide.annotations),
+        })),
+      };
+
+      return reply.status(201).send(parsedPresentation);
+    } catch (error) {
+      fastify.log.error('创建AI演示文稿失败:', error);
+      return reply.status(500).send({
+        error: '创建AI演示文稿失败',
+        message: error instanceof Error ? error.message : '未知错误',
+      });
+    }
+  });
+
+  // 更新AI演示文稿
+  fastify.put<{
+    Params: { id: string };
+    Body: {
+      title?: string;
+      description?: string;
+      metadata?: PresentationMetadata;
+    };
+  }>('/ai-presentations/:id', async (request, reply) => {
+    try {
+      const { id } = request.params;
+      const body = request.body;
+
+      // 构建更新数据
+      const updateData: any = {};
+      if (body.title) updateData.title = body.title;
+      if (body.description !== undefined) updateData.description = body.description;
+      if (body.metadata !== undefined) {
+        updateData.metadata = body.metadata ? JSON.stringify(body.metadata) : null;
+      }
+
+      const presentation = await prisma.aIPresentation.update({
+        where: { id },
+        data: updateData,
+        include: {
+          slides: {
+            orderBy: { order: 'asc' },
+          },
+        },
+      });
+
+      // 解析JSON字段返回
+      const parsedPresentation = {
+        ...presentation,
+        metadata: presentation.metadata ? JSON.parse(presentation.metadata) : undefined,
+        slides: presentation.slides.map(slide => ({
+          ...slide,
+          annotations: JSON.parse(slide.annotations),
+        })),
+      };
+
+      return reply.send(parsedPresentation);
+    } catch (error) {
+      fastify.log.error('更新AI演示文稿失败:', error);
+      return reply.status(500).send({
+        error: '更新AI演示文稿失败',
+        message: error instanceof Error ? error.message : '未知错误',
+      });
+    }
+  });
+
+  // 删除AI演示文稿
+  fastify.delete<{ Params: { id: string } }>(
+    '/ai-presentations/:id',
+    async (request, reply) => {
+      try {
+        const { id } = request.params;
+
+        await prisma.aIPresentation.delete({
+          where: { id },
+        });
+
+        return reply.status(204).send();
+      } catch (error) {
+        fastify.log.error('删除AI演示文稿失败:', error);
+        return reply.status(500).send({
+          error: '删除AI演示文稿失败',
+          message: error instanceof Error ? error.message : '未知错误',
+        });
+      }
+    }
+  );
+
+  // 更新幻灯片
+  fastify.put<{
+    Params: { presentationId: string; slideId: string };
+    Body: {
+      html?: string;
+      css?: string;
+      js?: string;
+      title?: string;
+      description?: string;
+      annotations?: any[];
+    };
+  }>('/ai-presentations/:presentationId/slides/:slideId', async (request, reply) => {
+    try {
+      const { slideId } = request.params;
+      const body = request.body;
+
+      // 构建更新数据
+      const updateData: any = {};
+      if (body.html) updateData.html = body.html;
+      if (body.css) updateData.css = body.css;
+      if (body.js !== undefined) updateData.js = body.js;
+      if (body.title) updateData.title = body.title;
+      if (body.description !== undefined) updateData.description = body.description;
+      if (body.annotations) {
+        updateData.annotations = JSON.stringify(body.annotations);
+      }
+
+      // 增加版本号
+      updateData.version = {
+        increment: 1,
+      };
+
+      const slide = await prisma.aISlide.update({
+        where: { id: slideId },
+        data: updateData,
+      });
+
+      // 解析JSON字段返回
+      const parsedSlide = {
+        ...slide,
+        annotations: JSON.parse(slide.annotations),
+      };
+
+      return reply.send(parsedSlide);
+    } catch (error) {
+      fastify.log.error('更新幻灯片失败:', error);
+      return reply.status(500).send({
+        error: '更新幻灯片失败',
+        message: error instanceof Error ? error.message : '未知错误',
+      });
+    }
+  });
+
+  // 创建新幻灯片
+  fastify.post<{
+    Params: { presentationId: string };
+    Body: {
+      html: string;
+      css: string;
+      js?: string;
+      title: string;
+      description?: string;
+      annotations?: any[];
+    };
+  }>('/ai-presentations/:presentationId/slides', async (request, reply) => {
+    try {
+      const { presentationId } = request.params;
+      const body = request.body;
+
+      // 获取当前最大order值
+      const maxOrderSlide = await prisma.aISlide.findFirst({
+        where: { presentationId },
+        orderBy: { order: 'desc' },
+      });
+
+      const newOrder = (maxOrderSlide?.order ?? -1) + 1;
+
+      const slide = await prisma.aISlide.create({
+        data: {
+          presentationId,
+          order: newOrder,
+          html: body.html,
+          css: body.css,
+          js: body.js,
+          title: body.title,
+          description: body.description,
+          annotations: JSON.stringify(body.annotations || []),
+        },
+      });
+
+      // 解析JSON字段返回
+      const parsedSlide = {
+        ...slide,
+        annotations: JSON.parse(slide.annotations),
+      };
+
+      return reply.status(201).send(parsedSlide);
+    } catch (error) {
+      fastify.log.error('创建幻灯片失败:', error);
+      return reply.status(500).send({
+        error: '创建幻灯片失败',
+        message: error instanceof Error ? error.message : '未知错误',
+      });
+    }
+  });
+
+  // 删除幻灯片
+  fastify.delete<{
+    Params: { presentationId: string; slideId: string };
+  }>('/ai-presentations/:presentationId/slides/:slideId', async (request, reply) => {
+    try {
+      const { slideId } = request.params;
+
+      await prisma.aISlide.delete({
+        where: { id: slideId },
+      });
+
+      return reply.status(204).send();
+    } catch (error) {
+      fastify.log.error('删除幻灯片失败:', error);
+      return reply.status(500).send({
+        error: '删除幻灯片失败',
+        message: error instanceof Error ? error.message : '未知错误',
+      });
+    }
+  });
+}

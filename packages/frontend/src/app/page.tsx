@@ -14,7 +14,7 @@ export default function HomePage() {
     const initAuth = async () => {
       const isAuthenticated = await checkAuth();
       if (isAuthenticated) {
-        router.push('/dashboard');
+        router.push('/presentations');
       }
     };
 

@@ -1,3 +1,6 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -6,6 +9,10 @@ datasource db {
   provider = "sqlite"
   url      = env("DATABASE_URL")
 }
+
+// ============================================================
+// 用户系统（保留）
+// ============================================================
 
 model User {
   id          String    @id @default(cuid())
@@ -19,7 +26,7 @@ model User {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   accounts    Account[]
-  projects    Project[]
+  presentations AIPresentation[]
   sessions    Session[]
 }
 
@@ -57,96 +64,110 @@ model VerificationToken {
   @@unique([identifier, token])
 }
 
-model Project {
-  id             String   @id @default(cuid())
-  title          String
-  userId         String
-  templateId     String?
-  isPublished    Boolean  @default(false)
-  currentVersion Int      @default(1)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  template       Template? @relation(fields: [templateId], references: [id])
-  slides         Slide[]
+// ============================================================
+// 新架构：AI生成完整HTML/CSS
+// ============================================================
 
-  @@index([userId, updatedAt])
+// 设计风格
+model DesignStyle {
+  id          String   @id @default(cuid())
+  name        String
+  description String
+  category    String
+
+  // AI学习的设计规则（Markdown格式）
+  rules       String
+
+  // 视觉规范（JSON）
+  colorPalette String   // {primary, secondary, background, text}
+  typography  String   // {fonts, sizes, weights}
+  spacing     String   // {section, element, text}
+  effects     String?  // 特效定义
+
+  // 参考样例
+  examples    String   // JSON array of example URLs
+
+  presentations    AIPresentation[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }
 
-model Template {
-  id          String           @id @default(cuid())
-  name        String
+// AI生成的演示文稿
+model AIPresentation {
+  id          String      @id @default(cuid())
+  title       String
+  description String?
+  styleId     String
+  userId      String
+
+  // 关联
+  style       DesignStyle @relation(fields: [styleId], references: [id])
+  user        User        @relation(fields: [userId], references: [id])
+  slides      AISlide[]
+
+  // 元数据
+  metadata    String?     // JSON：{type, duration, targetAudience}
+
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+// AI生成的幻灯片（核心：完整代码）
+model AISlide {
+  id          String        @id @default(cuid())
+  presentationId String
+  order       Int
+
+  // 关联
+  presentation AIPresentation @relation(fields: [presentationId], references: [id], onDelete: Cascade)
+
+  // 核心：完整代码
+  html        String        // 完整的HTML代码
+  css         String        // 完整的CSS代码
+  js          String?       // 可选的JavaScript代码
+
+  // 元数据
+  title       String
   description String?
   thumbnail   String?
-  themeConfig String           // 存储为 JSON 字符串，包含颜色、字体等
-  isSystem    Boolean          @default(false) // 是否为系统预设模板
-  createdAt   DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt
-  projects    Project[]
-  slides      TemplateSlide[]
+
+  // AI生成的注释（帮助编辑）
+  annotations String        // JSON array of ElementAnnotation
+
+  // 版本控制
+  version     Int           @default(1)
+
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([presentationId, order])
 }
 
-model TemplateSlide {
-  id              String              @id @default(cuid())
-  templateId      String
-  template        Template            @relation(fields: [templateId], references: [id], onDelete: Cascade)
-  order           Int
-  name            String              // 版式名称，如"封面页"、"正文页"等
-  layoutType      String              @default("custom") // 版式类型: cover, content, image, thank-you, custom
-  schemaVersion   Int                 @default(1)
-  content         String              // 存储为 JSON 字符串，包含 components 数组
-  background      String?
-  backgroundType  String?             @default("color")
-  backgroundPosition String?          @default("center")
-  backgroundSize  String?             @default("cover")
-  createdAt       DateTime            @default(now())
-  updatedAt       DateTime            @updatedAt
-  components      TemplateComponent[]
+// AI生成历史（用于学习用户偏好）
+model GenerationHistory {
+  id          String   @id @default(cuid())
+  presentationId String
+  userId      String
 
-  @@unique([templateId, order])
-  @@index([templateId, order])
+  prompt      String   // 用户输入
+  generatedSlides Int  // 生成的幻灯片数
+  acceptedEdits  Int    // 用户接受的编辑数
+  rejectedSuggestions Int // 用户拒绝的建议数
+
+  // 用户反馈
+  feedback    String?  // JSON: detailed feedback
+
+  createdAt   DateTime @default(now())
 }
 
-model TemplateComponent {
-  id              String        @id @default(cuid())
-  templateSlideId String
-  templateSlide   TemplateSlide @relation(fields: [templateSlideId], references: [id], onDelete: Cascade)
-  type            String        // 组件类型: title, bodyText, image, shape, video, audio 等
-  content         String?       // 组件内容
-  x               Float
-  y               Float
-  width           Float
-  height          Float
-  rotation        Float         @default(0)
-  zIndex          Int           @default(0)
-  opacity         Float         @default(1)
-  style           String?       // 存储为 JSON 字符串，包含样式信息
-  isPlaceholder   Boolean       @default(false) // 是否为占位符
-  placeholderRole String?       // 占位符角色: title, subtitle, body, image, author 等
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+// API密钥（用于Claude API等）
+model ApiKey {
+  id          String   @id @default(cuid())
+  name        String
+  key         String   // 加密存储
+  isActive    Boolean  @default(true)
 
-  @@index([templateSlideId])
-}
-
-model Slide {
-  id                String   @id @default(cuid())
-  projectId         String
-  order             Int
-  schemaVersion     Int      @default(1)
-  content           String
-  background        String?
-  backgroundType    String?  @default("color")
-  backgroundPosition String?  @default("center")
-  backgroundSize    String?  @default("cover")
-  music             String?
-  musicLoop         Boolean  @default(false)
-  transition        String?  @default("none")
-  speakerNotes      String?
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-  project           Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-
-  @@unique([projectId, order])
-  @@index([projectId, updatedAt])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }

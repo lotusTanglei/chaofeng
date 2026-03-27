@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { RichTextEditor } from '@/components/editor/RichTextEditor';
-import { aiAPI, type GeneratedPresentation } from '@/lib/api';
+import { aiAPI, templateAPI, type GeneratedPresentation, type Template } from '@/lib/api';
 import { useToast } from '@/hooks/use-toast';
 
 interface GenerateDialogProps {
@@ -27,6 +27,21 @@ export function GenerateDialog({ open, onOpenChange, onGenerated }: GenerateDial
   const [topic, setTopic] = useState('');
   const [slideCount, setSlideCount] = useState([5]);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [templates, setTemplates] = useState<Template[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
+
+  useEffect(() => {
+    if (open) {
+      templateAPI.getTemplates()
+        .then(tpls => {
+          setTemplates(tpls);
+          if (tpls.length > 0 && !selectedTemplateId) {
+            setSelectedTemplateId(tpls[0].id);
+          }
+        })
+        .catch(err => console.error('Failed to load templates in GenerateDialog:', err));
+    }
+  }, [open, selectedTemplateId]);
 
   const handleGenerate = async () => {
     const plainText = topic.replace(/<[^>]*>?/gm, '').trim();
@@ -49,7 +64,11 @@ export function GenerateDialog({ open, onOpenChange, onGenerated }: GenerateDial
         variant: 'success',
       });
 
-      onGenerated(result);
+      // 附加模板信息供父组件使用
+      onGenerated({
+        ...result,
+        templateId: selectedTemplateId || undefined
+      } as any);
       onOpenChange(false);
 
       // 重置表单
@@ -89,6 +108,30 @@ export function GenerateDialog({ open, onOpenChange, onGenerated }: GenerateDial
               />
             </div>
           </div>
+
+          {/* 模板选择区 */}
+          {templates.length > 0 && (
+            <div className="grid gap-2">
+              <Label>应用主题模板</Label>
+              <div className="grid grid-cols-3 gap-2 mt-1">
+                {templates.map(tpl => (
+                  <div 
+                    key={tpl.id}
+                    onClick={() => !isGenerating && setSelectedTemplateId(tpl.id)}
+                    className={`p-2 rounded-md border text-center cursor-pointer transition-all text-xs ${
+                      isGenerating ? 'opacity-50 cursor-not-allowed' : ''
+                    } ${
+                      selectedTemplateId === tpl.id 
+                        ? 'border-neon-cyan bg-cyan-950/30 text-neon-cyan' 
+                        : 'border-cyan-900/30 hover:border-cyan-700/50 text-gray-400'
+                    }`}
+                  >
+                    {tpl.name}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="grid gap-2">
             <Label htmlFor="slideCount">

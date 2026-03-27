@@ -8,10 +8,10 @@ import { config } from '@/config';
 import { prisma, healthCheck } from '@/utils/db';
 import { logger } from '@/utils/logger';
 import { authRoutes } from '@/modules/auth/routes';
-import { projectRoutes } from '@/modules/projects/routes';
-import { slideRoutes } from '@/modules/slides/routes';
-import { aiRoutes } from '@/modules/ai/routes';
-import { exportRoutes } from '@/modules/export/routes';
+import { designStyleRoutes } from '@/routes/design-styles';
+import { aiPresentationRoutes } from '@/routes/ai-presentations';
+import { aiGenerationRoutes } from '@/routes/ai-generation';
+import { userSettingsRoutes } from '@/routes/user-settings';
 import { AppError, ErrorCode } from '@/errors/app-error';
 
 function createServer() {
@@ -120,14 +120,19 @@ async function registerPlugins(app: ReturnType<typeof createServer>) {
   });
 
   app.register(async (apiApp) => {
+    // 用户认证
     apiApp.register(authRoutes, { prefix: '/auth' });
-    apiApp.register(projectRoutes, { prefix: '/projects' });
-    apiApp.register(slideRoutes, { prefix: '/slides' });
-    apiApp.register(aiRoutes, { prefix: '/ai' });
-    apiApp.register(exportRoutes, { prefix: '/export' });
+
+    // 用户设置
+    apiApp.register(userSettingsRoutes);
+
+    // AI生成架构（核心）
+    apiApp.register(designStyleRoutes);      // 设计风格
+    apiApp.register(aiPresentationRoutes);   // AI演示文稿
+    apiApp.register(aiGenerationRoutes);     // AI生成
 
     apiApp.get('/test', async () => {
-      return { message: 'API工作正常' };
+      return { message: 'Chaofeng AI API - 新架构' };
     });
   }, { prefix: '/api' });
 }

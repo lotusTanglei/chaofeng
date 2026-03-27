@@ -127,11 +127,11 @@ export function EditableText({
         ...baseStyle,
         padding: '8px',
         cursor: disabled ? 'not-allowed' : 'text',
-        overflow: 'auto',
+        overflow: 'hidden',
         whiteSpace: 'pre-wrap',
         wordBreak: 'break-word',
         display: 'flex',
-        alignItems: 'center',
+        alignItems: textAlign === 'center' ? 'center' : 'flex-start',
         justifyContent: textAlign === 'center' ? 'center' : 'flex-start',
       }}
       className={cn(

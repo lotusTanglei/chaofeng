@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <!-- 蓝紫渐变定义 -->
+    <linearGradient id="cyberGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00FFFF" />
+      <stop offset="50%" stop-color="#8A2BE2" />
+      <stop offset="100%" stop-color="#FF00FF" />
+    </linearGradient>
+  </defs>
+
+  <!-- 深色背景 -->
+  <rect width="100" height="100" rx="22" fill="#0A0A12" />
+
+  <!-- 字母 P 居中 -->
+  <path d="M35 25 h 20 c 12 0, 20 6, 20 18 c 0 12, -8 18, -20 18 h -8 v 24 h -12 Z M47 37 v 12 h 8 c 4 0, 8 -2, 8 -6 c 0 -4, -4 -6, -8 -6 Z" fill="url(#cyberGradient)" />
+    
+  <!-- 单根斜线 (Slash) 划过字母 P -->
+  <path d="M75 20 L25 80" stroke="#FF0055" stroke-width="10" stroke-linecap="round" opacity="0.9" />
+</svg>

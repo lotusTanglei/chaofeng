@@ -29,7 +29,7 @@ function createPrismaClient() {
           return client.user.findUnique({
             where: { email },
             include: {
-              projects: {
+              presentations: {
                 orderBy: { updatedAt: 'desc' },
                 take: 20,
               },
@@ -43,15 +43,17 @@ function createPrismaClient() {
             data: {
               apiKey,
               apiProvider,
+              apiUrl: null, // 可以添加apiUrl字段
+              apiModel: null, // 可以添加apiModel字段
               updatedAt: new Date(),
             },
           });
         },
       },
 
-      project: {
+      aIPresentation: {
         async findByUser(userId: string, take: number = 50, skip: number = 0) {
-          return client.project.findMany({
+          return client.aIPresentation.findMany({
             where: { userId },
             orderBy: { updatedAt: 'desc' },
             take,
@@ -66,21 +68,36 @@ function createPrismaClient() {
         },
 
         async countByUser(userId: string) {
-          return client.project.count({
+          return client.aIPresentation.count({
             where: { userId },
           });
         },
 
-        async reorderSlides(projectId: string, newOrder: { id: string; order: number }[]) {
+        async reorderSlides(presentationId: string, newOrder: { id: string; order: number }[]) {
           // 使用事务确保所有更新原子性
           return client.$transaction(
             newOrder.map(({ id, order }) =>
-              client.slide.update({
+              client.aISlide.update({
                 where: { id },
                 data: { order },
               })
             )
           );
+        },
+      },
+
+      designStyle: {
+        async findAll() {
+          return client.designStyle.findMany({
+            orderBy: { createdAt: 'asc' },
+          });
+        },
+
+        async findByCategory(category: string) {
+          return client.designStyle.findMany({
+            where: { category },
+            orderBy: { createdAt: 'asc' },
+          });
         },
       },
     },

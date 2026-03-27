@@ -90,7 +90,7 @@ export const optionalJWT = (req: FastifyRequest, res: any, next: any) => {
 };
 
 // 检查用户是否拥有资源
-export const checkOwnership = (resourceType: 'project' | 'slide') => {
+export const checkOwnership = (resourceType: 'ai-presentation' | 'ai-slide') => {
   return async (req: FastifyRequest, res: any, next: any) => {
     if (!req.user) {
       return res.status(401).send({ error: '未认证' });
@@ -100,13 +100,13 @@ export const checkOwnership = (resourceType: 'project' | 'slide') => {
     let resourceId: string;
 
     switch (resourceType) {
-      case 'project':
-        resourceId = (req.params as any).projectId;
+      case 'ai-presentation':
+        resourceId = (req.params as any).presentationId || (req.params as any).id;
         if (!resourceId) {
-          return res.status(400).send({ error: '缺少项目ID' });
+          return res.status(400).send({ error: '缺少演示文稿ID' });
         }
         break;
-      case 'slide':
+      case 'ai-slide':
         resourceId = (req.params as any).slideId;
         if (!resourceId) {
           return res.status(400).send({ error: '缺少幻灯片ID' });
@@ -119,18 +119,18 @@ export const checkOwnership = (resourceType: 'project' | 'slide') => {
     try {
       let isOwner = false;
 
-      if (resourceType === 'project') {
-        const project = await prisma.project.findUnique({
+      if (resourceType === 'ai-presentation') {
+        const presentation = await prisma.aIPresentation.findUnique({
           where: { id: resourceId },
           select: { userId: true },
         });
-        isOwner = project?.userId === userId;
-      } else if (resourceType === 'slide') {
-        const slide = await prisma.slide.findUnique({
+        isOwner = presentation?.userId === userId;
+      } else if (resourceType === 'ai-slide') {
+        const slide = await prisma.aISlide.findUnique({
           where: { id: resourceId },
-          include: { project: { select: { userId: true } } },
+          include: { presentation: { select: { userId: true } } },
         });
-        isOwner = slide?.project.userId === userId;
+        isOwner = slide?.presentation.userId === userId;
       }
 
       if (!isOwner) {

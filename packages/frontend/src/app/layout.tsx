@@ -8,7 +8,7 @@ import './globals.css';
 const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: 'Chaofeng - AI幻灯片编辑器',
+  title: 'Chaofeng - 更适合 AI 时代的 HTML 幻灯片',
   description: '用AI辅助快速生成HTML演示文稿，支持本地一键部署',
 };
 

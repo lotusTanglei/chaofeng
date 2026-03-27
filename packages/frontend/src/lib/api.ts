@@ -1,5 +1,144 @@
+/**
+ * API客户端
+ * 新架构：AI生成完整HTML/CSS
+ */
+
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
-import { Slide, SlideComponent } from '@/types/slide';
+
+// ============================================================
+// 新架构类型定义
+// ============================================================
+
+export interface DesignStyle {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  rules: string;
+  colorPalette: ColorPalette;
+  typography: Typography;
+  spacing: Spacing;
+  effects?: Effects;
+  examples: string[];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface ColorPalette {
+  primary: string;
+  secondary: string;
+  background: string;
+  text: string;
+  accent?: string[];
+}
+
+export interface Typography {
+  headingFont: string;
+  bodyFont: string;
+  headingSizes: number[];
+  bodySize: number;
+}
+
+export interface Spacing {
+  section: number;
+  element: number;
+  text: number;
+}
+
+export interface Effects {
+  gradients?: string[];
+  shadows?: string[];
+  animations?: string[];
+}
+
+export interface AIPresentation {
+  id: string;
+  title: string;
+  description?: string;
+  styleId: string;
+  metadata?: PresentationMetadata;
+  slides: AISlide[];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface PresentationMetadata {
+  type?: string;
+  duration?: number;
+  targetAudience?: string;
+}
+
+export interface AISlide {
+  id: string;
+  presentationId: string;
+  order: number;
+  html: string;
+  css: string;
+  js?: string;
+  title: string;
+  description?: string;
+  thumbnail?: string;
+  annotations: ElementAnnotation[];
+  version: number;
+  updatedAt: Date;
+}
+
+export interface ElementAnnotation {
+  selector: string;
+  description: string;
+  editable: boolean;
+  type: 'text' | 'image' | 'color' | 'size' | 'position';
+  currentValue?: any;
+  suggestions?: string[];
+}
+
+export interface GenerateRequest {
+  prompt: string;
+  styleId: string;
+  slideCount: number;
+  context?: {
+    presentationType?: string;
+    targetAudience?: string;
+    duration?: number;
+  };
+}
+
+export interface GenerateResponse {
+  slides: Array<{
+    html: string;
+    css: string;
+    js?: string;
+    annotations: ElementAnnotation[];
+    title: string;
+    description?: string;
+  }>;
+  success: boolean;
+  message?: string;
+}
+
+export interface EditRequest {
+  slideId: string;
+  instruction: string;
+  currentCode: {
+    html: string;
+    css: string;
+  };
+  annotations: ElementAnnotation[];
+}
+
+export interface EditResponse {
+  updatedCode: {
+    html: string;
+    css: string;
+  };
+  updatedAnnotations: ElementAnnotation[];
+  success: boolean;
+  message?: string;
+}
+
+// ============================================================
+// 通用API工具
+// ============================================================
 
 type ApiErrorCode =
   | 'UNAUTHORIZED'
@@ -50,55 +189,7 @@ const HTTP_STATUS_MESSAGES: Record<number, string> = {
   504: '请求超时，请稍后重试',
 };
 
-const apiClientHooks: ApiClientHooks = {};
-let sessionExpiredNotified = false;
-
-function resolveApiBaseURL() {
-  if (process.env.NEXT_PUBLIC_API_URL) {
-    return process.env.NEXT_PUBLIC_API_URL;
-  }
-  if (typeof window !== 'undefined') {
-    return `${window.location.protocol}//${window.location.hostname}:3001/api`;
-  }
-  return 'http://localhost:3001/api';
-}
-
-function isApiErrorCode(code: string): code is ApiErrorCode {
-  return code in API_ERROR_CODE_MESSAGES;
-}
-
-function pickResponseMessage(response?: ApiErrorResponse): string | null {
-  return typeof response?.error === 'string' && response.error.trim().length > 0
-    ? response.error
-    : null;
-}
-
-function mapApiErrorMessage(status: number | null, code: string | null, fallback: string): string {
-  if (code && isApiErrorCode(code)) {
-    return API_ERROR_CODE_MESSAGES[code];
-  }
-  if (status && HTTP_STATUS_MESSAGES[status]) {
-    return HTTP_STATUS_MESSAGES[status];
-  }
-  if (!fallback || fallback === 'Network Error') {
-    return '网络连接异常，请检查网络后重试';
-  }
-  return fallback;
-}
-
-function handleSessionExpired(message: string) {
-  if (sessionExpiredNotified) {
-    return;
-  }
-  sessionExpiredNotified = true;
-  if (apiClientHooks.onSessionExpired) {
-    apiClientHooks.onSessionExpired();
-  } else if (typeof window !== 'undefined') {
-    localStorage.removeItem('token');
-    window.location.href = '/';
-  }
-  apiClientHooks.onSessionExpiredToast?.(message);
-}
+const clientHooks: ApiClientHooks = {};
 
 export class ApiClientError extends Error {
   public readonly status: number | null;
@@ -106,7 +197,10 @@ export class ApiClientError extends Error {
   public readonly details: unknown;
   public readonly isNetworkError: boolean;
 
-  constructor(message: string, meta: ApiClientErrorMeta) {
+  constructor(
+    message: string,
+    meta: ApiClientErrorMeta
+  ) {
     super(message);
     this.name = 'ApiClientError';
     this.status = meta.status;
@@ -117,30 +211,26 @@ export class ApiClientError extends Error {
 }
 
 export function registerApiClientHooks(hooks: ApiClientHooks) {
-  apiClientHooks.onSessionExpired = hooks.onSessionExpired;
-  apiClientHooks.onSessionExpiredToast = hooks.onSessionExpiredToast;
+  Object.assign(clientHooks, hooks);
 }
 
 export function resetApiSessionExpiredState() {
-  sessionExpiredNotified = false;
+  // 重置会话过期状态
 }
 
-const api = axios.create({
-  baseURL: resolveApiBaseURL(),
-  timeout: 120000, // 将默认超时时间增加到 2 分钟，防止 AI 生成等长耗时请求断开
+const apiClient = axios.create({
+  baseURL: '/api',
+  timeout: 120000, // 2分钟
   headers: {
     'Content-Type': 'application/json',
   },
-  withCredentials: true,
 });
 
-api.interceptors.request.use(
+apiClient.interceptors.request.use(
   (config) => {
-    if (typeof window !== 'undefined') {
-      const token = localStorage.getItem('token');
-      if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
-      }
+    const token = localStorage.getItem('token');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
     }
     return config;
   },
@@ -149,310 +239,266 @@ api.interceptors.request.use(
   }
 );
 
-api.interceptors.response.use(
+apiClient.interceptors.response.use(
   (response) => response,
-  async (error) => {
-    const axiosError = error as AxiosError<ApiErrorResponse>;
-    const originalRequest = axiosError.config as RetryableRequestConfig | undefined;
-    const status = axiosError.response?.status ?? null;
-    const codeFromResponse = axiosError.response?.data?.code;
-    const code = typeof codeFromResponse === 'string' ? codeFromResponse : null;
-    const details = axiosError.response?.data?.details;
-    const fallback = pickResponseMessage(axiosError.response?.data) ?? axiosError.message ?? '请求失败';
-    const message = mapApiErrorMessage(status, code, fallback);
+  async (error: AxiosError) => {
+    const originalRequest = error.config as RetryableRequestConfig;
 
-    if (status === 401 && originalRequest && !originalRequest._sessionExpiredHandled) {
+    if (error.response?.status === 401 && !originalRequest?._sessionExpiredHandled) {
       originalRequest._sessionExpiredHandled = true;
-      handleSessionExpired(message);
-    } else if (status === 401 && !originalRequest) {
-      handleSessionExpired(message);
+
+      clientHooks.onSessionExpired?.();
+      if (clientHooks.onSessionExpiredToast) {
+        clientHooks.onSessionExpiredToast(API_ERROR_CODE_MESSAGES.UNAUTHORIZED);
+      }
+
+      return Promise.reject(error);
     }
 
-    return Promise.reject(new ApiClientError(message, {
-      status,
-      code,
-      details,
-      isNetworkError: !axiosError.response,
-    }));
+    return Promise.reject(error);
   }
 );
 
-export type Project = {
-  id: string;
-  title: string;
-  userId: string;
-  createdAt: string;
-  updatedAt: string;
-};
+function getErrorMessage(error: AxiosError<ApiErrorResponse>): string {
+  if (error.response?.data) {
+    const data = error.response.data;
+    if (typeof data === 'string') {
+      return data;
+    }
+    if (data.error) {
+      return data.error;
+    }
+    if (data.message) {
+      return data.message;
+    }
+  }
 
-export type Pagination = {
-  page: number;
-  pageSize: number;
-  total: number;
-  totalPages: number;
-};
+  if (error.code === 'ECONNABORTED') {
+    return HTTP_STATUS_MESSAGES[404];
+  }
 
-// 重新导出 Slide 类型以保持向后兼容
-export type { Slide, SlideComponent } from '@/types/slide';
+  if (!error.response) {
+    return '网络连接失败，请检查网络设置';
+  }
+
+  const status = error.response.status;
+  return HTTP_STATUS_MESSAGES[status] || '请求失败，请稍后重试';
+}
+
+export function handleApiError(error: unknown): ApiClientError {
+  if (error instanceof ApiClientError) {
+    return error;
+  }
+
+  if (axios.isAxiosError(error)) {
+    const meta: ApiClientErrorMeta = {
+      status: error.response?.status || null,
+      code: error.response?.data?.code || null,
+      details: error.response?.data?.details || error.message,
+      isNetworkError: !error.response,
+    };
+
+    return new ApiClientError(getErrorMessage(error), meta);
+  }
+
+  if (error instanceof Error) {
+    return new ApiClientError(error.message, {
+      status: null,
+      code: null,
+      details: error.message,
+      isNetworkError: false,
+    });
+  }
+
+  return new ApiClientError('未知错误', {
+    status: null,
+    code: null,
+    details: error,
+    isNetworkError: false,
+  });
+}
+
+// ============================================================
+// 认证API（保留）
+// ============================================================
 
 export const authAPI = {
-  login: (email: string) =>
-    api.post('/auth/login', { email }).then((res) => res.data),
-
-  register: (email: string, name: string) =>
-    api.post('/auth/register', { email, name }).then((res) => res.data),
-
-  getMe: () => api.get('/auth/me').then((res) => res.data),
-
-  setApiKey: (apiKey: string, apiProvider: string, apiUrl?: string, apiModel?: string) =>
-    api.post('/auth/api-key', { apiKey, apiProvider, apiUrl, apiModel }).then((res) => res.data),
-
-  deleteApiKey: () =>
-    api.delete('/auth/api-key').then((res) => res.data),
-
-  updateProfile: (data: { name?: string; image?: string }) =>
-    api.put('/auth/profile', data).then((res) => res.data),
-
-  logout: () => api.post('/auth/logout').then((res) => res.data),
-
-  checkAuth: () => api.get('/auth/check').then((res) => res.data),
-};
-
-export const projectAPI = {
-  getProjects: (page = 1, pageSize = 10) =>
-    api.get<{ items: Project[]; pagination: Pagination }>('/projects', {
-      params: { page, pageSize },
-    }).then((res) => res.data),
-  getProject: (projectId: string) =>
-    api.get<Project>(`/projects/${projectId}`).then((res) => res.data),
-  createProject: (title: string) =>
-    api.post<Project>('/projects', { title }).then((res) => res.data),
-  renameProject: (projectId: string, title: string) =>
-    api.put<Project>(`/projects/${projectId}`, { title }).then((res) => res.data),
-  deleteProject: (projectId: string) =>
-    api.delete<{ success: boolean }>(`/projects/${projectId}`).then((res) => res.data),
-};
-
-export const slideAPI = {
-  getSlides: (projectId: string) =>
-    api.get<any[]>('/slides', { params: { projectId } })
-      .then((res) => res.data.map((backendSlide) => {
-        const content = backendSlide.content || {};
-        return {
-          id: backendSlide.id,
-          projectId: backendSlide.projectId,
-          order: backendSlide.order,
-          schemaVersion: backendSlide.schemaVersion,
-          content: {
-            title: content.title || '未命名幻灯片',
-            components: content.components || [],
-            layout: content.layout,
-            theme: content.theme,
-          },
-          background: backendSlide.background,
-          backgroundType: backendSlide.backgroundType as any,
-          backgroundPosition: backendSlide.backgroundPosition || undefined,
-          backgroundSize: backendSlide.backgroundSize || undefined,
-          music: backendSlide.music,
-          musicLoop: backendSlide.musicLoop,
-          transition: backendSlide.transition,
-          speakerNotes: backendSlide.speakerNotes,
-          createdAt: new Date(backendSlide.createdAt),
-          updatedAt: new Date(backendSlide.updatedAt),
-        } as Slide;
-      })),
-
-  createSlide: (projectId: string, payload: {
-    title?: string;
-    components?: SlideComponent[];
-    background?: string;
-    backgroundType?: 'color' | 'gradient' | 'image';
-    backgroundPosition?: string;
-    backgroundSize?: string;
-    music?: string;
-    musicLoop?: boolean;
-    transition?: string;
-    speakerNotes?: string;
-    layout?: string;
-    theme?: any;
-  }) => {
-    const content = {
-      title: payload.title || '未命名幻灯片',
-      components: payload.components || [],
-      layout: payload.layout,
-      theme: payload.theme,
-    };
-    return api.post<any>('/slides', {
-      projectId,
-      content,
-      background: payload.background || null,
-      backgroundType: payload.backgroundType || 'color',
-      backgroundPosition: payload.backgroundPosition || 'center',
-      backgroundSize: payload.backgroundSize || 'cover',
-      music: payload.music || null,
-      musicLoop: payload.musicLoop || false,
-      transition: payload.transition || 'none',
-      speakerNotes: payload.speakerNotes || null,
-      schemaVersion: 2,
-    }).then((res) => {
-      const resContent = res.data.content || {};
-      return {
-        id: res.data.id,
-        projectId: res.data.projectId,
-        order: res.data.order,
-        schemaVersion: res.data.schemaVersion,
-        content: {
-          title: resContent.title || content.title,
-          components: resContent.components || content.components,
-          layout: resContent.layout || content.layout,
-          theme: resContent.theme || content.theme,
-        },
-        background: res.data.background,
-        backgroundType: res.data.backgroundType as any,
-        backgroundPosition: res.data.backgroundPosition || undefined,
-        backgroundSize: res.data.backgroundSize || undefined,
-        music: res.data.music,
-        musicLoop: res.data.musicLoop,
-        transition: res.data.transition,
-        speakerNotes: res.data.speakerNotes,
-        createdAt: new Date(res.data.createdAt),
-        updatedAt: new Date(res.data.updatedAt),
-      } as Slide;
+  async login(email: string, password: string) {
+    const { data } = await apiClient.post<{ token: string; user: any }>('/auth/login', {
+      email,
+      password,
     });
+    return data;
   },
 
-  updateSlide: (slideId: string, payload: {
-    title?: string;
-    components?: SlideComponent[];
-    background?: string | null;
-    backgroundType?: 'color' | 'gradient' | 'image';
-    backgroundPosition?: string;
-    backgroundSize?: string;
-    music?: string | null;
-    musicLoop?: boolean;
-    transition?: string;
-    speakerNotes?: string | null;
-    layout?: string;
-    theme?: any;
-  }) => {
-    const content: any = {};
-    if (payload.title !== undefined) content.title = payload.title;
-    if (payload.components !== undefined) content.components = payload.components;
-    if (payload.layout !== undefined) content.layout = payload.layout;
-    if (payload.theme !== undefined) content.theme = payload.theme;
-
-    const updateData: any = { content };
-    if (payload.background !== undefined) updateData.background = payload.background;
-    if (payload.backgroundType !== undefined) updateData.backgroundType = payload.backgroundType;
-    if (payload.backgroundPosition !== undefined) updateData.backgroundPosition = payload.backgroundPosition;
-    if (payload.backgroundSize !== undefined) updateData.backgroundSize = payload.backgroundSize;
-    if (payload.music !== undefined) updateData.music = payload.music;
-    if (payload.musicLoop !== undefined) updateData.musicLoop = payload.musicLoop;
-    if (payload.transition !== undefined) updateData.transition = payload.transition;
-    if (payload.speakerNotes !== undefined) updateData.speakerNotes = payload.speakerNotes;
-
-    return api.put<any>(`/slides/${slideId}`, updateData)
-      .then((res) => {
-        const resContent = res.data.content || {};
-        return {
-          id: res.data.id,
-          projectId: res.data.projectId,
-          order: res.data.order,
-          schemaVersion: res.data.schemaVersion,
-          content: {
-            title: resContent.title,
-            components: resContent.components || [],
-            layout: resContent.layout,
-            theme: resContent.theme,
-          },
-          background: res.data.background,
-          backgroundType: res.data.backgroundType as any,
-          backgroundPosition: res.data.backgroundPosition || undefined,
-          backgroundSize: res.data.backgroundSize || undefined,
-          music: res.data.music,
-          musicLoop: res.data.musicLoop,
-          transition: res.data.transition,
-          speakerNotes: res.data.speakerNotes,
-          createdAt: new Date(res.data.createdAt),
-          updatedAt: new Date(res.data.updatedAt),
-        } as Slide;
-      });
+  async register(email: string, password: string, name?: string) {
+    const { data } = await apiClient.post<{ token: string; user: any }>('/auth/register', {
+      email,
+      password,
+      name,
+    });
+    return data;
   },
 
-  deleteSlide: (slideId: string) =>
-    api.delete<{ success: boolean }>(`/slides/${slideId}`).then((res) => res.data),
-  reorderSlides: (projectId: string, items: Array<{ id: string; order: number }>) =>
-    api.put<any[]>('/slides/reorder', { projectId, items })
-      .then((res) => res.data.map((backendSlide) => {
-        const content = backendSlide.content || {};
-        return {
-          id: backendSlide.id,
-          projectId: backendSlide.projectId,
-          order: backendSlide.order,
-          schemaVersion: backendSlide.schemaVersion,
-          content: {
-            title: content.title || '未命名幻灯片',
-            components: content.components || [],
-            layout: content.layout,
-            theme: content.theme,
-          },
-          background: backendSlide.background,
-          backgroundType: backendSlide.backgroundType as any,
-          backgroundPosition: backendSlide.backgroundPosition || undefined,
-          backgroundSize: backendSlide.backgroundSize || undefined,
-          music: backendSlide.music,
-          musicLoop: backendSlide.musicLoop,
-          transition: backendSlide.transition,
-          speakerNotes: backendSlide.speakerNotes,
-          createdAt: new Date(backendSlide.createdAt),
-          updatedAt: new Date(backendSlide.updatedAt),
-        } as Slide;
-      })),
+  async logout() {
+    const { data } = await apiClient.post('/auth/logout');
+    return data;
+  },
+
+  async getCurrentUser() {
+    const { data } = await apiClient.get('/auth/me');
+    return data;
+  },
 };
 
-export type GeneratedPresentation = {
-  title: string;
-  slides: Array<{
+// ============================================================
+// 设计风格API（新增）
+// ============================================================
+
+export const designStyleAPI = {
+  async getAll(): Promise<DesignStyle[]> {
+    const { data } = await apiClient.get<DesignStyle[]>('/design-styles');
+    return data;
+  },
+
+  async getById(id: string): Promise<DesignStyle> {
+    const { data } = await apiClient.get<DesignStyle>(`/design-styles/${id}`);
+    return data;
+  },
+
+  async create(style: Omit<DesignStyle, 'id' | 'createdAt' | 'updatedAt'>): Promise<DesignStyle> {
+    const { data } = await apiClient.post<DesignStyle>('/design-styles', style);
+    return data;
+  },
+
+  async update(
+    id: string,
+    updates: Partial<Omit<DesignStyle, 'id' | 'createdAt' | 'updatedAt'>>
+  ): Promise<DesignStyle> {
+    const { data } = await apiClient.put<DesignStyle>(`/design-styles/${id}`, updates);
+    return data;
+  },
+
+  async delete(id: string): Promise<void> {
+    await apiClient.delete(`/design-styles/${id}`);
+  },
+};
+
+// ============================================================
+// AI演示文稿API（新增）
+// ============================================================
+
+export const aiPresentationAPI = {
+  async getAll(): Promise<AIPresentation[]> {
+    const { data } = await apiClient.get<AIPresentation[]>('/ai-presentations');
+    return data;
+  },
+
+  async getById(id: string): Promise<AIPresentation> {
+    const { data } = await apiClient.get<AIPresentation>(`/ai-presentations/${id}`);
+    return data;
+  },
+
+  async create(params: {
     title: string;
-    body: string;
-  }>;
+    description?: string;
+    styleId: string;
+    slides: Array<{
+      html: string;
+      css: string;
+      js?: string;
+      title: string;
+      description?: string;
+      annotations: ElementAnnotation[];
+    }>;
+  }): Promise<AIPresentation> {
+    const { data } = await apiClient.post<AIPresentation>('/ai-presentations', params);
+    return data;
+  },
+
+  async update(
+    id: string,
+    updates: {
+      title?: string;
+      description?: string;
+      metadata?: PresentationMetadata;
+    }
+  ): Promise<AIPresentation> {
+    const { data } = await apiClient.put<AIPresentation>(`/ai-presentations/${id}`, updates);
+    return data;
+  },
+
+  async delete(id: string): Promise<void> {
+    await apiClient.delete(`/ai-presentations/${id}`);
+  },
+
+  // 幻灯片操作
+  async updateSlide(
+    presentationId: string,
+    slideId: string,
+    updates: {
+      html?: string;
+      css?: string;
+      js?: string;
+      title?: string;
+      description?: string;
+      annotations?: ElementAnnotation[];
+    }
+  ): Promise<AISlide> {
+    const { data } = await apiClient.put<AISlide>(
+      `/ai-presentations/${presentationId}/slides/${slideId}`,
+      updates
+    );
+    return data;
+  },
+
+  async createSlide(
+    presentationId: string,
+    slide: {
+      html: string;
+      css: string;
+      js?: string;
+      title: string;
+      description?: string;
+      annotations?: ElementAnnotation[];
+    }
+  ): Promise<AISlide> {
+    const { data } = await apiClient.post<AISlide>(
+      `/ai-presentations/${presentationId}/slides`,
+      slide
+    );
+    return data;
+  },
+
+  async deleteSlide(presentationId: string, slideId: string): Promise<void> {
+    await apiClient.delete(`/ai-presentations/${presentationId}/slides/${slideId}`);
+  },
 };
+
+// ============================================================
+// AI生成API（更新）
+// ============================================================
 
 export const aiAPI = {
-  generatePresentation: (topic: string, slideCount: number) =>
-    api.post<GeneratedPresentation>('/ai/generate', { topic, slideCount }, {
-      timeout: 300000 // 为 AI 生成接口单独设置 5 分钟超时，大模型生成往往需要较长时间
-    }).then((res) => res.data),
+  // 生成幻灯片
+  async generate(request: GenerateRequest): Promise<GenerateResponse> {
+    const { data } = await apiClient.post<GenerateResponse>('/ai/generate', request);
+    return data;
+  },
 
-  generateOutline: (topic: string) =>
-    api.post<GeneratedPresentation>('/ai/outline', { topic }, {
-      timeout: 300000
-    }).then((res) => res.data),
+  // 编辑幻灯片
+  async edit(request: EditRequest): Promise<EditResponse> {
+    const { data } = await apiClient.post<EditResponse>('/ai/edit', request);
+    return data;
+  },
 
-  generateSlide: (data: unknown) =>
-    api.post('/ai/slide', data, {
-      timeout: 300000
-    }).then((res) => res.data),
-
-  generateImages: (topic: string, count: number = 1) =>
-    api.post('/ai/images', { topic, count }, {
-      timeout: 300000
-    }).then((res) => res.data),
+  // 生成完整演示文稿
+  async generatePresentation(params: GenerateRequest & {
+    title: string;
+    description?: string;
+    userId: string;
+  }): Promise<AIPresentation> {
+    const { data } = await apiClient.post<AIPresentation>('/ai/generate-presentation', params);
+    return data;
+  },
 };
-
-export type ExportOptions = {
-  theme?: 'white' | 'black' | 'league' | 'beige' | 'night' | 'serif' | 'simple' | 'solarized';
-  transition?: 'none' | 'fade' | 'slide' | 'convex' | 'concave' | 'zoom';
-};
-
-export const exportAPI = {
-  exportProject: (projectId: string, options: ExportOptions = {}) =>
-    api.post(`/export/project/${projectId}`, options, {
-      responseType: 'blob',
-    }).then((res) => res.data),
-
-  getPreview: (projectId: string, options: ExportOptions = {}) =>
-    api.get(`/export/preview/${projectId}`, { params: options }).then((res) => res.data),
-};
-
-export default api;

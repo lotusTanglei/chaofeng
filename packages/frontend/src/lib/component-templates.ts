@@ -296,12 +296,11 @@ export const COMPONENT_TEMPLATES: Record<string, ComponentTemplate> = {
     label: '卡片',
     category: 'decoration',
     defaultProps: {
-      title: '卡片标题',
-      content: '这里是卡片内容描述',
-      imageUrl: '',
+      variant: 'elevated',
       backgroundColor: '', // 将由主题颜色填充
-      textColor: '', // 将由主题颜色填充
-      elevation: 2,
+      borderRadius: 12,
+      shadow: 'md',
+      padding: 20,
     } as Partial<SlideComponent>,
   },
   badge: {
@@ -396,6 +395,125 @@ export const COMPONENT_TEMPLATES: Record<string, ComponentTemplate> = {
       allowFullscreen: true,
     } as Partial<SlideComponent>,
   },
+
+  // ============================================
+  // ⭐ 新增组件模板
+  // ============================================
+
+  // 玻璃态卡片
+  glass: {
+    type: 'glass',
+    defaultSize: { width: 400, height: 300 },
+    icon: '💎',
+    label: '玻璃态',
+    category: 'decoration',
+    defaultProps: {
+      backgroundColor: 'rgba(255, 255, 255, 0.1)',
+      blur: 10,
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.2)',
+      borderRadius: 16,
+      children: [],
+    } as Partial<SlideComponent>,
+  },
+
+  // 统计数字
+  stat: {
+    type: 'stat',
+    defaultSize: { width: 200, height: 120 },
+    icon: '📊',
+    label: '统计数字',
+    category: 'data',
+    defaultProps: {
+      value: '98%',
+      label: '完成率',
+      color: '#10b981',
+      size: 'lg',
+      trend: 'up',
+      prefix: '↑',
+    } as Partial<SlideComponent>,
+  },
+
+  // 渐变背景
+  gradient: {
+    type: 'gradient',
+    defaultSize: { width: 960, height: 540 },
+    icon: '🌈',
+    label: '渐变背景',
+    category: 'background',
+    defaultProps: {
+      direction: 'diagonal',
+      colors: ['#667eea', '#764ba2'],
+      style: 'linear',
+    } as Partial<SlideComponent>,
+  },
+
+  // 几何图案
+  pattern: {
+    type: 'pattern',
+    defaultSize: { width: 960, height: 540 },
+    icon: '✨',
+    label: '几何图案',
+    category: 'decoration',
+    defaultProps: {
+      pattern: 'dots',
+      color: '#667eea',
+      size: 20,
+      opacity: 0.1,
+      rotation: 0,
+    } as Partial<SlideComponent>,
+  },
+
+  // 数字强调
+  number: {
+    type: 'number',
+    defaultSize: { width: 200, height: 100 },
+    icon: '🔢',
+    label: '数字强调',
+    category: 'text',
+    defaultProps: {
+      value: '1,234',
+      label: '用户数量',
+      size: 'lg',
+      color: '#667eea',
+      weight: 'bold',
+      decoration: 'underline',
+    } as Partial<SlideComponent>,
+  },
+
+  // 头像
+  avatar: {
+    type: 'avatar',
+    defaultSize: { width: 60, height: 60 },
+    icon: '👤',
+    label: '头像',
+    category: 'media',
+    defaultProps: {
+      size: 60,
+      shape: 'circle',
+      fallback: 'A',
+      status: 'online',
+    } as Partial<SlideComponent>,
+  },
+
+  // 标签组
+  tag: {
+    type: 'tag',
+    defaultSize: { width: 400, height: 40 },
+    icon: '🏷️',
+    label: '标签组',
+    category: 'decoration',
+    defaultProps: {
+      tags: [
+        { label: 'React', color: '#61dafb', variant: 'outline' },
+        { label: 'TypeScript', color: '#3178c6', variant: 'outline' },
+        { label: 'Tailwind', color: '#38bdf8', variant: 'outline' },
+      ],
+      size: 'md',
+      direction: 'horizontal',
+      gap: 8,
+    } as Partial<SlideComponent>,
+  },
 };
 
 // 创建新组件
@@ -454,7 +572,6 @@ export function createComponent(
       // 卡片组件使用主题颜色
       ...(template.type === 'card' && {
         backgroundColor: colors.mutedColor,
-        textColor: colors.foregroundColor,
       }),
       // 列表组件使用主题颜色
       ...(template.type === 'list' && {
@@ -465,6 +582,27 @@ export function createComponent(
         backgroundColor: colors.mutedColor,
         textColor: colors.foregroundColor,
         borderColor: colors.primaryColor,
+      }),
+      // 玻璃态组件使用主题颜色
+      ...(template.type === 'glass' && {
+        backgroundColor: `${colors.primaryColor}15`,
+        borderColor: `${colors.primaryColor}30`,
+      }),
+      // 统计数字组件使用主题颜色
+      ...(template.type === 'stat' && {
+        color: colors.primaryColor,
+      }),
+      // 渐变组件使用主题颜色
+      ...(template.type === 'gradient' && {
+        colors: [colors.primaryColor, colors.secondaryColor],
+      }),
+      // 几何图案组件使用主题颜色
+      ...(template.type === 'pattern' && {
+        color: colors.primaryColor,
+      }),
+      // 数字强调组件使用主题颜色
+      ...(template.type === 'number' && {
+        color: colors.primaryColor,
       }),
     };
   }

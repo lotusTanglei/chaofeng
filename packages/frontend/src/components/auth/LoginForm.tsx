@@ -27,10 +27,10 @@ export default function LoginForm() {
       await login(trimmedEmail);
       toast({
         title: '登录成功',
-        description: '正在进入项目列表',
+        description: '正在进入演示文稿列表',
         variant: 'success',
       });
-      router.push('/dashboard');
+      router.push('/presentations');
     } catch (error) {
       const message = error instanceof Error ? error.message : '登录失败';
       toast({

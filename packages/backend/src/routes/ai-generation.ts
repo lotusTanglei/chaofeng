@@ -1,0 +1,187 @@
+/**
+ * AI生成API路由
+ */
+
+import { FastifyInstance } from 'fastify';
+import { generationService } from '@/services/ai/generation.service';
+import type { GenerateRequest, EditRequest } from '@/types/ai-presentation';
+
+export async function aiGenerationRoutes(fastify: FastifyInstance) {
+  // 生成演示文稿
+  fastify.post<{
+    Body: GenerateRequest & { userId?: string };
+  }>('/ai/generate', async (request, reply) => {
+    try {
+      const body = request.body;
+
+      // 从JWT或请求体中获取userId
+      const userId = (request as any).user?.id || body.userId;
+
+      if (!userId) {
+        return reply.status(401).send({
+          error: '未登录',
+        });
+      }
+
+      // 验证请求
+      if (!body.prompt || !body.styleId || !body.slideCount) {
+        return reply.status(400).send({
+          error: '缺少必要参数',
+          required: ['prompt', 'styleId', 'slideCount'],
+        });
+      }
+
+      // 生成演示文稿
+      const result = await generationService.generatePresentation({
+        ...body,
+        userId,
+      });
+
+      if (!result.success) {
+        return reply.status(500).send({
+          error: '生成失败',
+          message: result.message,
+        });
+      }
+
+      return reply.send(result);
+    } catch (error) {
+      fastify.log.error('生成演示文稿失败:', error);
+      return reply.status(500).send({
+        error: '生成失败',
+        message: error instanceof Error ? error.message : '未知错误',
+      });
+    }
+  });
+
+  // 编辑幻灯片
+  fastify.post<{
+    Body: EditRequest & { userId?: string };
+  }>('/ai/edit', async (request, reply) => {
+    try {
+      const body = request.body;
+
+      // 从JWT或请求体中获取userId
+      const userId = (request as any).user?.id || body.userId;
+
+      if (!userId) {
+        return reply.status(401).send({
+          error: '未登录',
+        });
+      }
+
+      // 验证请求
+      if (!body.slideId || !body.instruction || !body.currentCode) {
+        return reply.status(400).send({
+          error: '缺少必要参数',
+          required: ['slideId', 'instruction', 'currentCode'],
+        });
+      }
+
+      // 编辑幻灯片
+      const result = await generationService.editSlide(
+        userId,
+        body.slideId,
+        body.instruction,
+        body.currentCode,
+        body.annotations
+      );
+
+      if (!result) {
+        return reply.status(500).send({
+          error: '编辑失败',
+        });
+      }
+
+      return reply.send({
+        updatedCode: {
+          html: result.html,
+          css: result.css,
+        },
+        updatedAnnotations: result.annotations,
+        success: true,
+      });
+    } catch (error) {
+      fastify.log.error('编辑幻灯片失败:', error);
+      return reply.status(500).send({
+        error: '编辑失败',
+        message: error instanceof Error ? error.message : '未知错误',
+      });
+    }
+  });
+
+  // 批量生成（创建完整演示文稿）
+  fastify.post<{
+    Body: GenerateRequest & { title: string; description?: string; userId: string };
+  }>('/ai/generate-presentation', async (request, reply) => {
+    try {
+      const body = request.body;
+
+      // 验证请求
+      if (!body.title || !body.prompt || !body.styleId || !body.slideCount) {
+        return reply.status(400).send({
+          error: '缺少必要参数',
+          required: ['title', 'prompt', 'styleId', 'slideCount'],
+        });
+      }
+
+      // 生成幻灯片
+      const result = await generationService.generatePresentation(body);
+
+      if (!result.success) {
+        return reply.status(500).send({
+          error: '生成失败',
+          message: result.message,
+        });
+      }
+
+      // 创建演示文稿
+      const { prisma } = await import('@/utils/db');
+      const presentation = await prisma.aIPresentation.create({
+        data: {
+          title: body.title,
+          description: body.description,
+          styleId: body.styleId,
+          userId: body.userId,  // 添加userId
+          metadata: JSON.stringify({
+            type: body.context?.presentationType,
+            duration: body.context?.duration,
+            targetAudience: body.context?.targetAudience,
+          }),
+          slides: {
+            create: result.slides.map((slide, index) => ({
+              order: index,
+              html: slide.html,
+              css: slide.css,
+              js: slide.js,
+              title: slide.title,
+              description: slide.description,
+              annotations: JSON.stringify(slide.annotations || []),
+            })),
+          },
+        },
+        include: {
+          slides: true,
+        },
+      });
+
+      // 解析JSON字段
+      const parsedPresentation = {
+        ...presentation,
+        metadata: presentation.metadata ? JSON.parse(presentation.metadata) : undefined,
+        slides: presentation.slides.map(slide => ({
+          ...slide,
+          annotations: JSON.parse(slide.annotations),
+        })),
+      };
+
+      return reply.status(201).send(parsedPresentation);
+    } catch (error) {
+      fastify.log.error('生成演示文稿失败:', error);
+      return reply.status(500).send({
+        error: '生成演示文稿失败',
+        message: error instanceof Error ? error.message : '未知错误',
+      });
+    }
+  });
+}

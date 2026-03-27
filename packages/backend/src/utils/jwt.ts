@@ -139,7 +139,7 @@ export async function optionalAuthenticate(request: any, reply: any): Promise<vo
 /**
  * 检查资源所有权
  */
-export function checkOwnership(resourceType: 'project' | 'slide') {
+export function checkOwnership(resourceType: 'ai-presentation' | 'ai-slide') {
   return async (request: any, reply: any): Promise<void> => {
     if (!request.user) {
       throw new AppError(401, ErrorCode.UNAUTHORIZED, '认证失败');
@@ -149,13 +149,13 @@ export function checkOwnership(resourceType: 'project' | 'slide') {
     let resourceId: string;
 
     switch (resourceType) {
-      case 'project':
-        resourceId = request.params.projectId;
+      case 'ai-presentation':
+        resourceId = request.params.presentationId || request.params.id;
         if (!resourceId) {
-          throw new AppError(422, ErrorCode.VALIDATION_ERROR, '缺少项目ID');
+          throw new AppError(422, ErrorCode.VALIDATION_ERROR, '缺少演示文稿ID');
         }
         break;
-      case 'slide':
+      case 'ai-slide':
         resourceId = request.params.slideId;
         if (!resourceId) {
           throw new AppError(422, ErrorCode.VALIDATION_ERROR, '缺少幻灯片ID');
@@ -165,32 +165,32 @@ export function checkOwnership(resourceType: 'project' | 'slide') {
         throw new AppError(422, ErrorCode.VALIDATION_ERROR, '无效的资源类型');
     }
 
-    if (resourceType === 'project') {
-      const project = await prisma.project.findUnique({
+    if (resourceType === 'ai-presentation') {
+      const presentation = await prisma.aIPresentation.findUnique({
         where: { id: resourceId },
         select: { userId: true },
       });
 
-      if (!project) {
-        throw new AppError(404, ErrorCode.NOT_FOUND, '项目不存在');
+      if (!presentation) {
+        throw new AppError(404, ErrorCode.NOT_FOUND, '演示文稿不存在');
       }
 
-      if (project.userId !== userId) {
-        throw new AppError(403, ErrorCode.FORBIDDEN, '无权访问该项目');
+      if (presentation.userId !== userId) {
+        throw new AppError(403, ErrorCode.FORBIDDEN, '无权访问该演示文稿');
       }
       return;
     }
 
-    const slide = await prisma.slide.findUnique({
+    const slide = await prisma.aISlide.findUnique({
       where: { id: resourceId },
-      include: { project: { select: { userId: true } } },
+      include: { presentation: { select: { userId: true } } },
     });
 
     if (!slide) {
       throw new AppError(404, ErrorCode.NOT_FOUND, '幻灯片不存在');
     }
 
-    if (slide.project.userId !== userId) {
+    if (slide.presentation.userId !== userId) {
       throw new AppError(403, ErrorCode.FORBIDDEN, '无权访问该幻灯片');
     }
   };

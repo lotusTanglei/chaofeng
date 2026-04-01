@@ -20,7 +20,38 @@ export class GenerationService {
   /**
    * 获取用户的LLM配置
    */
-  private async getUserLLMConfig(userId: string) {
+  private async getUserLLMConfig(userId: string, llmConfigId?: string) {
+    // 如果指定了llmConfigId，从LlmConfig表获取
+    if (llmConfigId) {
+      const config = await prisma.llmConfig.findFirst({
+        where: { id: llmConfigId, userId },
+      });
+
+      if (config) {
+        return {
+          apiKey: decrypt(config.apiKey),
+          provider: config.provider as any,
+          baseURL: config.baseURL || undefined,
+          model: config.model,
+        };
+      }
+    }
+
+    // 否则获取用户的默认配置
+    const defaultConfig = await prisma.llmConfig.findFirst({
+      where: { userId, isDefault: true },
+    });
+
+    if (defaultConfig) {
+      return {
+        apiKey: decrypt(defaultConfig.apiKey),
+        provider: defaultConfig.provider as any,
+        baseURL: defaultConfig.baseURL || undefined,
+        model: defaultConfig.model,
+      };
+    }
+
+    // 如果没有任何配置，检查User表的旧配置（向后兼容）
     const user = await prisma.user.findUnique({
       where: { id: userId },
       select: {
@@ -31,24 +62,21 @@ export class GenerationService {
       },
     });
 
-    if (!user || !user.apiKey) {
-      // 如果用户没有配置API密钥，使用环境变量中的默认配置
+    if (user?.apiKey) {
       return {
-        apiKey: process.env.ANTHROPIC_API_KEY || process.env.OPENAI_API_KEY,
-        provider: (process.env.DEFAULT_LLM_PROVIDER as any) || 'anthropic',
-        baseURL: undefined,
-        model: process.env.ANTHROPIC_MODEL || process.env.OPENAI_MODEL,
+        apiKey: decrypt(user.apiKey),
+        provider: user.apiProvider as any,
+        baseURL: user.apiUrl || undefined,
+        model: user.apiModel || undefined,
       };
     }
 
-    // 解密API密钥
-    const decryptedKey = decrypt(user.apiKey!);
-
+    // 如果用户没有配置API密钥，使用环境变量中的默认配置
     return {
-      apiKey: decryptedKey,
-      provider: user.apiProvider as any,
-      baseURL: user.apiUrl || undefined,
-      model: user.apiModel,
+      apiKey: process.env.ANTHROPIC_API_KEY || process.env.OPENAI_API_KEY || '',
+      provider: (process.env.DEFAULT_LLM_PROVIDER as any) || 'anthropic',
+      baseURL: undefined,
+      model: process.env.ANTHROPIC_MODEL || process.env.OPENAI_MODEL,
     };
   }
 
@@ -72,7 +100,7 @@ export class GenerationService {
       const userPrompt = this.buildUserPrompt(request, style);
 
       // 3. 获取用户的LLM配置
-      const userConfig = await this.getUserLLMConfig(request.userId);
+      const userConfig = await this.getUserLLMConfig(request.userId, request.llmConfigId);
 
       // 4. 调用LLM
       const llmClient = getLLMClient({

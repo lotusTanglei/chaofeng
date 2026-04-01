@@ -4,15 +4,22 @@
 
 import { FastifyInstance } from 'fastify';
 import { PrismaClient } from '@prisma/client';
+import { authenticate } from '@/utils/jwt';
 import type { AIPresentation, AISlide, PresentationMetadata } from '../types/ai-presentation';
 
 const prisma = new PrismaClient();
 
 export async function aiPresentationRoutes(fastify: FastifyInstance) {
   // 获取所有AI演示文稿
-  fastify.get('/ai-presentations', async (request, reply) => {
+  fastify.get('/ai-presentations', {
+    preHandler: authenticate,
+  }, async (request, reply) => {
     try {
+      // 获取当前用户的ID
+      const userId = (request as any).user?.id;
+
       const presentations = await prisma.aIPresentation.findMany({
+        where: { userId },
         include: {
           slides: {
             orderBy: { order: 'asc' },
@@ -33,7 +40,7 @@ export async function aiPresentationRoutes(fastify: FastifyInstance) {
 
       return reply.send(parsedPresentations);
     } catch (error) {
-      fastify.log.error('获取AI演示文稿失败:', error);
+      fastify.log.error({ err: error }, '获取AI演示文稿失败');
       return reply.status(500).send({
         error: '获取AI演示文稿失败',
         message: error instanceof Error ? error.message : '未知错误',
@@ -44,9 +51,11 @@ export async function aiPresentationRoutes(fastify: FastifyInstance) {
   // 获取单个AI演示文稿
   fastify.get<{ Params: { id: string } }>(
     '/ai-presentations/:id',
+    { preHandler: authenticate },
     async (request, reply) => {
       try {
         const { id } = request.params;
+        const userId = (request as any).user?.id;
 
         const presentation = await prisma.aIPresentation.findUnique({
           where: { id },
@@ -63,6 +72,13 @@ export async function aiPresentationRoutes(fastify: FastifyInstance) {
           });
         }
 
+        // 检查所有权
+        if (presentation.userId !== userId) {
+          return reply.status(403).send({
+            error: '无权访问该演示文稿',
+          });
+        }
+
         // 解析JSON字段
         const parsedPresentation = {
           ...presentation,
@@ -75,7 +91,7 @@ export async function aiPresentationRoutes(fastify: FastifyInstance) {
 
         return reply.send(parsedPresentation);
       } catch (error) {
-        fastify.log.error('获取AI演示文稿失败:', error);
+        fastify.log.error({ err: error }, '获取AI演示文稿失败');
         return reply.status(500).send({
           error: '获取AI演示文稿失败',
           message: error instanceof Error ? error.message : '未知错误',
@@ -100,15 +116,25 @@ export async function aiPresentationRoutes(fastify: FastifyInstance) {
         annotations: any[];
       }>;
     };
-  }>('/ai-presentations', async (request, reply) => {
+  }>('/ai-presentations', {
+    preHandler: authenticate,
+  }, async (request, reply) => {
     try {
       const body = request.body;
+      const userId = (request as any).user?.id;
+
+      if (!userId) {
+        return reply.status(401).send({
+          error: '未登录',
+        });
+      }
 
       const presentation = await prisma.aIPresentation.create({
         data: {
           title: body.title,
           description: body.description,
           styleId: body.styleId,
+          userId,  // 使用从JWT获取的userId
           metadata: body.metadata ? JSON.stringify(body.metadata) : null,
           slides: {
             create: body.slides.map((slide, index) => ({
@@ -139,7 +165,7 @@ export async function aiPresentationRoutes(fastify: FastifyInstance) {
 
       return reply.status(201).send(parsedPresentation);
     } catch (error) {
-      fastify.log.error('创建AI演示文稿失败:', error);
+      fastify.log.error({ err: error }, '创建AI演示文稿失败');
       return reply.status(500).send({
         error: '创建AI演示文稿失败',
         message: error instanceof Error ? error.message : '未知错误',
@@ -155,10 +181,31 @@ export async function aiPresentationRoutes(fastify: FastifyInstance) {
       description?: string;
       metadata?: PresentationMetadata;
     };
-  }>('/ai-presentations/:id', async (request, reply) => {
+  }>('/ai-presentations/:id', {
+    preHandler: authenticate,
+  }, async (request, reply) => {
     try {
       const { id } = request.params;
       const body = request.body;
+      const userId = (request as any).user?.id;
+
+      // 检查所有权
+      const existing = await prisma.aIPresentation.findUnique({
+        where: { id },
+        select: { userId: true },
+      });
+
+      if (!existing) {
+        return reply.status(404).send({
+          error: 'AI演示文稿不存在',
+        });
+      }
+
+      if (existing.userId !== userId) {
+        return reply.status(403).send({
+          error: '无权修改该演示文稿',
+        });
+      }
 
       // 构建更新数据
       const updateData: any = {};
@@ -190,7 +237,7 @@ export async function aiPresentationRoutes(fastify: FastifyInstance) {
 
       return reply.send(parsedPresentation);
     } catch (error) {
-      fastify.log.error('更新AI演示文稿失败:', error);
+      fastify.log.error({ err: error }, '更新AI演示文稿失败');
       return reply.status(500).send({
         error: '更新AI演示文稿失败',
         message: error instanceof Error ? error.message : '未知错误',
@@ -201,9 +248,29 @@ export async function aiPresentationRoutes(fastify: FastifyInstance) {
   // 删除AI演示文稿
   fastify.delete<{ Params: { id: string } }>(
     '/ai-presentations/:id',
+    { preHandler: authenticate },
     async (request, reply) => {
       try {
         const { id } = request.params;
+        const userId = (request as any).user?.id;
+
+        // 检查所有权
+        const existing = await prisma.aIPresentation.findUnique({
+          where: { id },
+          select: { userId: true },
+        });
+
+        if (!existing) {
+          return reply.status(404).send({
+            error: 'AI演示文稿不存在',
+          });
+        }
+
+        if (existing.userId !== userId) {
+          return reply.status(403).send({
+            error: '无权删除该演示文稿',
+          });
+        }
 
         await prisma.aIPresentation.delete({
           where: { id },
@@ -211,7 +278,7 @@ export async function aiPresentationRoutes(fastify: FastifyInstance) {
 
         return reply.status(204).send();
       } catch (error) {
-        fastify.log.error('删除AI演示文稿失败:', error);
+        fastify.log.error({ err: error }, '删除AI演示文稿失败');
         return reply.status(500).send({
           error: '删除AI演示文稿失败',
           message: error instanceof Error ? error.message : '未知错误',
@@ -231,10 +298,31 @@ export async function aiPresentationRoutes(fastify: FastifyInstance) {
       description?: string;
       annotations?: any[];
     };
-  }>('/ai-presentations/:presentationId/slides/:slideId', async (request, reply) => {
+  }>('/ai-presentations/:presentationId/slides/:slideId', {
+    preHandler: authenticate,
+  }, async (request, reply) => {
     try {
-      const { slideId } = request.params;
+      const { presentationId, slideId } = request.params;
       const body = request.body;
+      const userId = (request as any).user?.id;
+
+      // 检查演示文稿所有权
+      const presentation = await prisma.aIPresentation.findUnique({
+        where: { id: presentationId },
+        select: { userId: true },
+      });
+
+      if (!presentation) {
+        return reply.status(404).send({
+          error: '演示文稿不存在',
+        });
+      }
+
+      if (presentation.userId !== userId) {
+        return reply.status(403).send({
+          error: '无权修改该幻灯片',
+        });
+      }
 
       // 构建更新数据
       const updateData: any = {};
@@ -265,7 +353,7 @@ export async function aiPresentationRoutes(fastify: FastifyInstance) {
 
       return reply.send(parsedSlide);
     } catch (error) {
-      fastify.log.error('更新幻灯片失败:', error);
+      fastify.log.error({ err: error }, '更新幻灯片失败');
       return reply.status(500).send({
         error: '更新幻灯片失败',
         message: error instanceof Error ? error.message : '未知错误',
@@ -284,10 +372,31 @@ export async function aiPresentationRoutes(fastify: FastifyInstance) {
       description?: string;
       annotations?: any[];
     };
-  }>('/ai-presentations/:presentationId/slides', async (request, reply) => {
+  }>('/ai-presentations/:presentationId/slides', {
+    preHandler: authenticate,
+  }, async (request, reply) => {
     try {
       const { presentationId } = request.params;
       const body = request.body;
+      const userId = (request as any).user?.id;
+
+      // 检查演示文稿所有权
+      const presentation = await prisma.aIPresentation.findUnique({
+        where: { id: presentationId },
+        select: { userId: true },
+      });
+
+      if (!presentation) {
+        return reply.status(404).send({
+          error: '演示文稿不存在',
+        });
+      }
+
+      if (presentation.userId !== userId) {
+        return reply.status(403).send({
+          error: '无权在该演示文稿中创建幻灯片',
+        });
+      }
 
       // 获取当前最大order值
       const maxOrderSlide = await prisma.aISlide.findFirst({
@@ -318,7 +427,7 @@ export async function aiPresentationRoutes(fastify: FastifyInstance) {
 
       return reply.status(201).send(parsedSlide);
     } catch (error) {
-      fastify.log.error('创建幻灯片失败:', error);
+      fastify.log.error({ err: error }, '创建幻灯片失败');
       return reply.status(500).send({
         error: '创建幻灯片失败',
         message: error instanceof Error ? error.message : '未知错误',
@@ -329,9 +438,30 @@ export async function aiPresentationRoutes(fastify: FastifyInstance) {
   // 删除幻灯片
   fastify.delete<{
     Params: { presentationId: string; slideId: string };
-  }>('/ai-presentations/:presentationId/slides/:slideId', async (request, reply) => {
+  }>('/ai-presentations/:presentationId/slides/:slideId', {
+    preHandler: authenticate,
+  }, async (request, reply) => {
     try {
-      const { slideId } = request.params;
+      const { presentationId, slideId } = request.params;
+      const userId = (request as any).user?.id;
+
+      // 检查演示文稿所有权
+      const presentation = await prisma.aIPresentation.findUnique({
+        where: { id: presentationId },
+        select: { userId: true },
+      });
+
+      if (!presentation) {
+        return reply.status(404).send({
+          error: '演示文稿不存在',
+        });
+      }
+
+      if (presentation.userId !== userId) {
+        return reply.status(403).send({
+          error: '无权删除该幻灯片',
+        });
+      }
 
       await prisma.aISlide.delete({
         where: { id: slideId },
@@ -339,7 +469,7 @@ export async function aiPresentationRoutes(fastify: FastifyInstance) {
 
       return reply.status(204).send();
     } catch (error) {
-      fastify.log.error('删除幻灯片失败:', error);
+      fastify.log.error({ err: error }, '删除幻灯片失败');
       return reply.status(500).send({
         error: '删除幻灯片失败',
         message: error instanceof Error ? error.message : '未知错误',

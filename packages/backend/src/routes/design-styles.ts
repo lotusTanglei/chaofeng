@@ -62,7 +62,7 @@ export async function designStyleRoutes(fastify: FastifyInstance) {
 
         return reply.send(parsedStyle);
       } catch (error) {
-        fastify.log.error('获取设计风格失败:', error);
+        fastify.log.error({ err: error }, '获取设计风格失败');
         return reply.status(500).send({
           error: '获取设计风格失败',
           message: error instanceof Error ? error.message : '未知错误',
@@ -105,7 +105,7 @@ export async function designStyleRoutes(fastify: FastifyInstance) {
 
       return reply.status(201).send(parsedStyle);
     } catch (error) {
-      fastify.log.error('创建设计风格失败:', error);
+      fastify.log.error({ err: error }, '创建设计风格失败');
       return reply.status(500).send({
         error: '创建设计风格失败',
         message: error instanceof Error ? error.message : '未知错误',
@@ -151,7 +151,7 @@ export async function designStyleRoutes(fastify: FastifyInstance) {
 
       return reply.send(parsedStyle);
     } catch (error) {
-      fastify.log.error('更新设计风格失败:', error);
+      fastify.log.error({ err: error }, '更新设计风格失败');
       return reply.status(500).send({
         error: '更新设计风格失败',
         message: error instanceof Error ? error.message : '未知错误',
@@ -172,7 +172,7 @@ export async function designStyleRoutes(fastify: FastifyInstance) {
 
         return reply.status(204).send();
       } catch (error) {
-        fastify.log.error('删除设计风格失败:', error);
+        fastify.log.error({ err: error }, '删除设计风格失败');
         return reply.status(500).send({
           error: '删除设计风格失败',
           message: error instanceof Error ? error.message : '未知错误',

@@ -133,7 +133,7 @@ export const useAuthStore = create<AuthState>()(
         }
         try {
           set({ isLoading: true });
-          const { user } = await authAPI.getMe();
+          const user = await authAPI.getCurrentUser();
           set({ user, isLoading: false });
           return true;
         } catch (error) {

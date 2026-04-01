@@ -28,6 +28,7 @@ model User {
   accounts    Account[]
   presentations AIPresentation[]
   sessions    Session[]
+  llmConfigs  LlmConfig[]
 }
 
 model Account {
@@ -170,4 +171,23 @@ model ApiKey {
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+// LLM配置（支持多个AI模型配置）
+model LlmConfig {
+  id          String   @id @default(cuid())
+  userId      String
+  name        String   // 配置名称，如"我的DeepSeek"
+  provider    String   // anthropic, openai-compatible, deepseek, glm, ollama, custom
+  baseURL     String   // API地址
+  apiKey      String   // 加密存储
+  model       String   // 模型名称
+  isDefault   Boolean  @default(false)
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId])
 }

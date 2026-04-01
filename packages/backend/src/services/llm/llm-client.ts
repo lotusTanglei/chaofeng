@@ -131,6 +131,7 @@ class OpenAIClient implements ILLMClient {
   }
 
   async *streamChat(messages: LLMMessage[], options?: any): AsyncIterable<string> {
+    // Create streaming completion with explicit type
     const stream = await this.client.chat.completions.create({
       model: this.config.model,
       messages: messages.map(m => ({
@@ -141,8 +142,9 @@ class OpenAIClient implements ILLMClient {
       max_tokens: this.config.maxTokens ?? 4096,
       stream: true,
       ...options,
-    });
+    }) as any;
 
+    // Iterate over the stream
     for await (const chunk of stream) {
       const content = chunk.choices[0]?.delta?.content;
       if (content) {
@@ -289,7 +291,7 @@ export function getLLMClient(config: {
     provider: config.provider,
     apiKey: config.apiKey,
     baseURL: config.baseURL,
-    model: config.model,
+    model: config.model || 'default',
     temperature: 0.7,
     maxTokens: 4096,
   };

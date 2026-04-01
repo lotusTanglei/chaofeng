@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
+import { useAuthStore } from '@/stores/auth-store';
 import { Save, Eye, EyeOff, Key, Settings, Loader2, ChevronLeft } from 'lucide-react';
 
 interface LLMSettings {
@@ -22,6 +23,7 @@ interface LLMSettings {
 export default function SettingsPage() {
   const router = useRouter();
   const { toast } = useToast();
+  const { user, checkAuth, updateApiKey } = useAuthStore();
 
   const [settings, setSettings] = useState<LLMSettings>({
     provider: 'anthropic',
@@ -34,35 +36,32 @@ export default function SettingsPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [showApiKey, setShowApiKey] = useState(false);
 
-  // 加载当前设置
+  // 检查登录状态和加载设置
   useEffect(() => {
-    loadSettings();
-  }, []);
-
-  const loadSettings = async () => {
-    try {
-      const userId = localStorage.getItem('userId');
-      if (!userId) {
+    const init = async () => {
+      // 检查登录状态
+      const isAuthenticated = await checkAuth();
+      if (!isAuthenticated) {
+        toast({
+          title: '请先登录',
+          description: '您需要登录后才能访问设置',
+          variant: 'destructive',
+        });
         router.push('/');
         return;
       }
 
-      // 从localStorage加载设置
+      // 从 localStorage 加载本地设置
       const savedSettings = localStorage.getItem('llmSettings');
       if (savedSettings) {
         setSettings(JSON.parse(savedSettings));
       }
-    } catch (error) {
-      console.error('加载设置失败:', error);
-      toast({
-        title: '加载失败',
-        description: '无法加载设置',
-        variant: 'destructive',
-      });
-    } finally {
+
       setIsLoading(false);
-    }
-  };
+    };
+
+    init();
+  }, [checkAuth, router, toast]);
 
   const handleSave = async () => {
     if (!settings.apiKey.trim() && settings.provider !== 'ollama') {
@@ -74,29 +73,29 @@ export default function SettingsPage() {
       return;
     }
 
+    if (!user?.id) {
+      toast({
+        title: '未登录',
+        description: '请先登录',
+        variant: 'destructive',
+      });
+      router.push('/');
+      return;
+    }
+
     setIsSaving(true);
 
     try {
-      // 保存到localStorage
+      // 保存到 localStorage
       localStorage.setItem('llmSettings', JSON.stringify(settings));
 
-      // 如果已登录，也保存到后端
-      const userId = localStorage.getItem('userId');
-      if (userId) {
-        await fetch('/api/user/settings', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${localStorage.getItem('token')}`,
-          },
-          body: JSON.stringify({
-            apiProvider: settings.provider,
-            apiKey: settings.apiKey,
-            apiModel: settings.model,
-            apiBaseURL: settings.baseURL,
-          }),
-        });
-      }
+      // 保存到后端（使用 authStore 的方法）
+      await updateApiKey(
+        settings.apiKey,
+        settings.provider,
+        settings.baseURL,
+        settings.model
+      );
 
       toast({
         title: '保存成功',

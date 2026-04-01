@@ -96,6 +96,7 @@ export interface GenerateRequest {
   prompt: string;
   styleId: string;
   slideCount: number;
+  llmConfigId?: string;
   context?: {
     presentationType?: string;
     targetAudience?: string;
@@ -149,6 +150,7 @@ type ApiErrorCode =
 
 type ApiErrorResponse = {
   error?: string;
+  message?: string;
   code?: ApiErrorCode | string;
   details?: unknown;
 };
@@ -218,7 +220,7 @@ export function resetApiSessionExpiredState() {
   // 重置会话过期状态
 }
 
-const apiClient = axios.create({
+export const apiClient = axios.create({
   baseURL: '/api',
   timeout: 120000, // 2分钟
   headers: {
@@ -323,18 +325,18 @@ export function handleApiError(error: unknown): ApiClientError {
 // ============================================================
 
 export const authAPI = {
-  async login(email: string, password: string) {
+  async login(email: string) {
     const { data } = await apiClient.post<{ token: string; user: any }>('/auth/login', {
       email,
-      password,
+      password: '', // 简化认证，无需密码
     });
     return data;
   },
 
-  async register(email: string, password: string, name?: string) {
+  async register(email: string, name: string) {
     const { data } = await apiClient.post<{ token: string; user: any }>('/auth/register', {
       email,
-      password,
+      password: '', // 简化认证，无需密码
       name,
     });
     return data;
@@ -348,6 +350,26 @@ export const authAPI = {
   async getCurrentUser() {
     const { data } = await apiClient.get('/auth/me');
     return data;
+  },
+
+  async setApiKey(apiKey: string, apiProvider: string, apiUrl?: string, apiModel?: string) {
+    const { data } = await apiClient.post('/auth/api-key', {
+      apiKey,
+      apiProvider,
+      apiUrl,
+      apiModel,
+    });
+    return data;
+  },
+
+  async deleteApiKey() {
+    const { data } = await apiClient.delete('/auth/api-key');
+    return data;
+  },
+
+  async updateProfile(data: { name?: string; image?: string }) {
+    const { data: responseData } = await apiClient.put<{ user: any }>('/auth/profile', data);
+    return responseData;
   },
 };
 
@@ -403,6 +425,7 @@ export const aiPresentationAPI = {
     title: string;
     description?: string;
     styleId: string;
+    userId?: string;  // 可选，后端会从 JWT 获取
     slides: Array<{
       html: string;
       css: string;
@@ -493,10 +516,11 @@ export const aiAPI = {
   },
 
   // 生成完整演示文稿
+  // userId 可选，后端会从 JWT token 中获取
   async generatePresentation(params: GenerateRequest & {
     title: string;
     description?: string;
-    userId: string;
+    userId?: string;
   }): Promise<AIPresentation> {
     const { data } = await apiClient.post<AIPresentation>('/ai/generate-presentation', params);
     return data;

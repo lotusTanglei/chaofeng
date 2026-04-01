@@ -5,15 +5,18 @@
 import { FastifyInstance } from 'fastify';
 import { PrismaClient } from '@prisma/client';
 import { encrypt } from '../utils/encryption';
-import { sendAPIError, handleUnknownError } from '@/utils/error-handler';
+import { authenticate } from '@/utils/jwt';
+import { handleUnknownError } from '@/utils/error-handler';
 
 const prisma = new PrismaClient();
 
 export async function userSettingsRoutes(fastify: FastifyInstance) {
   // 获取当前用户设置
-  fastify.get('/user/settings', async (request, reply) => {
+  fastify.get('/user/settings', {
+    preHandler: authenticate,
+  }, async (request, reply) => {
     try {
-      // 从JWT中获取用户ID
+      // 从JWT中获取用户ID (authenticate中间件已设置request.user)
       const userId = (request as any).user?.id;
 
       if (!userId) {
@@ -29,7 +32,7 @@ export async function userSettingsRoutes(fastify: FastifyInstance) {
           apiProvider: true,
           apiModel: true,
           apiUrl: true,
-          // 不返回apiKey
+          apiKey: true,  // 需要检查是否存在
         },
       });
 
@@ -58,9 +61,11 @@ export async function userSettingsRoutes(fastify: FastifyInstance) {
       apiModel?: string;
       apiBaseURL?: string;
     };
-  }>('/user/settings', async (request, reply) => {
+  }>('/user/settings', {
+    preHandler: authenticate,
+  }, async (request, reply) => {
     try {
-      // 从JWT中获取用户ID
+      // 从JWT中获取用户ID (authenticate中间件已设置request.user)
       const userId = (request as any).user?.id;
 
       if (!userId) {

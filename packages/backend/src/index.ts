@@ -12,6 +12,7 @@ import { designStyleRoutes } from '@/routes/design-styles';
 import { aiPresentationRoutes } from '@/routes/ai-presentations';
 import { aiGenerationRoutes } from '@/routes/ai-generation';
 import { userSettingsRoutes } from '@/routes/user-settings';
+import { llmConfigRoutes } from '@/routes/llm-configs';
 import { AppError, ErrorCode } from '@/errors/app-error';
 
 function createServer() {
@@ -125,6 +126,9 @@ async function registerPlugins(app: ReturnType<typeof createServer>) {
 
     // 用户设置
     apiApp.register(userSettingsRoutes);
+
+    // LLM配置管理
+    apiApp.register(llmConfigRoutes);
 
     // AI生成架构（核心）
     apiApp.register(designStyleRoutes);      // 设计风格

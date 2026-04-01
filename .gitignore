@@ -7,6 +7,8 @@
 # Claude AI
 .claude/
 
+.tmp/
+.docs/
 .prompts
 
 # Test scripts

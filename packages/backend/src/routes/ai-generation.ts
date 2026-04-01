@@ -4,18 +4,21 @@
 
 import { FastifyInstance } from 'fastify';
 import { generationService } from '@/services/ai/generation.service';
+import { authenticate } from '@/utils/jwt';
 import type { GenerateRequest, EditRequest } from '@/types/ai-presentation';
 
 export async function aiGenerationRoutes(fastify: FastifyInstance) {
   // 生成演示文稿
   fastify.post<{
-    Body: GenerateRequest & { userId?: string };
-  }>('/ai/generate', async (request, reply) => {
+    Body: GenerateRequest;
+  }>('/ai/generate', {
+    preHandler: authenticate,
+  }, async (request, reply) => {
     try {
       const body = request.body;
 
-      // 从JWT或请求体中获取userId
-      const userId = (request as any).user?.id || body.userId;
+      // 从JWT中获取userId (authenticate中间件已设置request.user)
+      const userId = (request as any).user?.id;
 
       if (!userId) {
         return reply.status(401).send({
@@ -46,7 +49,7 @@ export async function aiGenerationRoutes(fastify: FastifyInstance) {
 
       return reply.send(result);
     } catch (error) {
-      fastify.log.error('生成演示文稿失败:', error);
+      fastify.log.error({ err: error }, '生成演示文稿失败');
       return reply.status(500).send({
         error: '生成失败',
         message: error instanceof Error ? error.message : '未知错误',
@@ -102,7 +105,7 @@ export async function aiGenerationRoutes(fastify: FastifyInstance) {
         success: true,
       });
     } catch (error) {
-      fastify.log.error('编辑幻灯片失败:', error);
+      fastify.log.error({ err: error }, '编辑幻灯片失败');
       return reply.status(500).send({
         error: '编辑失败',
         message: error instanceof Error ? error.message : '未知错误',
@@ -112,10 +115,21 @@ export async function aiGenerationRoutes(fastify: FastifyInstance) {
 
   // 批量生成（创建完整演示文稿）
   fastify.post<{
-    Body: GenerateRequest & { title: string; description?: string; userId: string };
-  }>('/ai/generate-presentation', async (request, reply) => {
+    Body: GenerateRequest & { title: string; description?: string };
+  }>('/ai/generate-presentation', {
+    preHandler: authenticate,
+  }, async (request, reply) => {
     try {
       const body = request.body;
+
+      // 从JWT中获取userId (authenticate中间件已设置request.user)
+      const userId = (request as any).user?.id;
+
+      if (!userId) {
+        return reply.status(401).send({
+          error: '未登录',
+        });
+      }
 
       // 验证请求
       if (!body.title || !body.prompt || !body.styleId || !body.slideCount) {
@@ -126,7 +140,10 @@ export async function aiGenerationRoutes(fastify: FastifyInstance) {
       }
 
       // 生成幻灯片
-      const result = await generationService.generatePresentation(body);
+      const result = await generationService.generatePresentation({
+        ...body,
+        userId,
+      });
 
       if (!result.success) {
         return reply.status(500).send({
@@ -142,7 +159,7 @@ export async function aiGenerationRoutes(fastify: FastifyInstance) {
           title: body.title,
           description: body.description,
           styleId: body.styleId,
-          userId: body.userId,  // 添加userId
+          userId,  // 使用从JWT获取的userId
           metadata: JSON.stringify({
             type: body.context?.presentationType,
             duration: body.context?.duration,
@@ -177,7 +194,7 @@ export async function aiGenerationRoutes(fastify: FastifyInstance) {
 
       return reply.status(201).send(parsedPresentation);
     } catch (error) {
-      fastify.log.error('生成演示文稿失败:', error);
+      fastify.log.error({ err: error }, '生成演示文稿失败');
       return reply.status(500).send({
         error: '生成演示文稿失败',
         message: error instanceof Error ? error.message : '未知错误',

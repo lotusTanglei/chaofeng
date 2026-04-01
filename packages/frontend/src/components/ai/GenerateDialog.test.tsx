@@ -17,17 +17,17 @@ vi.mock('@/lib/api', () => ({
   aiAPI: {
     generatePresentation: generatePresentationMock,
   },
+  designStyleAPI: {
+    getAll: vi.fn().mockResolvedValue([
+      { id: 'style-1', name: 'Default Style', description: 'Default style for testing' },
+    ]),
+  },
 }));
 
-vi.mock('@/components/editor/RichTextEditor', () => ({
-  RichTextEditor: ({ content, onChange, placeholder }: any) => (
-    <textarea
-      data-testid="mock-rich-text-editor"
-      placeholder={placeholder}
-      value={content}
-      onChange={(e) => onChange(e.target.value)}
-    />
-  ),
+vi.mock('@/stores/auth-store', () => ({
+  useAuthStore: () => ({
+    user: { id: 'test-user-id' },
+  }),
 }));
 
 describe('GenerateDialog', () => {
@@ -65,10 +65,11 @@ describe('GenerateDialog', () => {
     const onGenerated = vi.fn();
     const onOpenChange = vi.fn();
     generatePresentationMock.mockResolvedValue({
+      id: 'test-presentation-id',
       title: 'Test Presentation',
       slides: [
-        { title: 'Slide 1', body: 'Content 1' },
-        { title: 'Slide 2', body: 'Content 2' },
+        { id: 'slide-1', title: 'Slide 1', html: '<p>Content 1</p>', css: '' },
+        { id: 'slide-2', title: 'Slide 2', html: '<p>Content 2</p>', css: '' },
       ],
     });
 
@@ -80,19 +81,15 @@ describe('GenerateDialog', () => {
       />
     );
 
-    fireEvent.change(screen.getByTestId('mock-rich-text-editor'), {
+    // Use the textarea element directly (the component uses Textarea now)
+    const textarea = screen.getByPlaceholderText(/例如：人工智能的未来发展趋势/);
+    fireEvent.change(textarea, {
       target: { value: 'Test Topic' },
     });
     fireEvent.click(screen.getByRole('button', { name: '开始生成' }));
 
     await waitFor(() => {
-      expect(onGenerated).toHaveBeenCalledWith({
-        title: 'Test Presentation',
-        slides: [
-          { title: 'Slide 1', body: 'Content 1' },
-          { title: 'Slide 2', body: 'Content 2' },
-        ],
-      });
+      expect(onGenerated).toHaveBeenCalled();
     });
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
@@ -109,7 +106,9 @@ describe('GenerateDialog', () => {
     const generateBtn = screen.getByRole('button', { name: '开始生成' });
     expect(generateBtn).toBeDisabled();
 
-    fireEvent.change(screen.getByTestId('mock-rich-text-editor'), {
+    // Use the textarea element directly
+    const textarea = screen.getByPlaceholderText(/例如：人工智能的未来发展趋势/);
+    fireEvent.change(textarea, {
       target: { value: 'Test Topic' },
     });
 

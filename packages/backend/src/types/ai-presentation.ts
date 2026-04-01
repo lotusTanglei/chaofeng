@@ -94,6 +94,7 @@ export interface GenerateRequest {
   prompt: string;
   styleId: string;
   slideCount: number;
+  llmConfigId?: string;
   context?: {
     presentationType?: string;
     targetAudience?: string;

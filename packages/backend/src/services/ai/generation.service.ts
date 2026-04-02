@@ -594,7 +594,8 @@ ${style.effects ? `- 特效：${JSON.stringify(style.effects)}` : ''}
     const slides: any[] = [];
 
     // 使用正则提取所有 <slide> 块 (忽略大小写，允许属性)
-    const slideRegex = /<slide[^>]*>([\s\S]*?)<\/slide>/gi;
+    // 注意：大模型有时不写结束标签 </slide>，只在开头写 <slide>，这里做一下宽松匹配
+    const slideRegex = /<slide[^>]*>([\s\S]*?)(?=<\/slide>|<slide[^>]*>|$)/gi;
     let match;
 
     while ((match = slideRegex.exec(content)) !== null) {
@@ -612,11 +613,17 @@ ${style.effects ? `- 特效：${JSON.stringify(style.effects)}` : ''}
         slide.title = titleMatch[1].trim();
       }
 
-      // 提取HTML
+      // 提取HTML (容错：如果没有 <html> 标签，但有 <div>，则尝试提取 <div>...</div>)
       const htmlMatch = slideContent.match(/<html[^>]*>([\s\S]*?)<\/html>/i);
       if (htmlMatch) {
         // 清理可能的 Markdown 代码块包裹
         slide.html = htmlMatch[1].trim().replace(/^```html\s*\n/i, '').replace(/\n```$/i, '').trim();
+      } else {
+        // 退退退：尝试提取最外层内容（假设大模型忘了写 <html> 标签）
+        const fallbackHtmlMatch = slideContent.match(/(<div[\s\S]*<\/div>)/i);
+        if (fallbackHtmlMatch) {
+          slide.html = fallbackHtmlMatch[1].trim();
+        }
       }
 
       // 提取CSS

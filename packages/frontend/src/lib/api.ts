@@ -549,15 +549,51 @@ export const aiAPI = {
     return data;
   },
 
-  // 生成完整演示文稿
-  // 使用直接后端连接，绕过 Next.js 代理超时
+  // 生成完整演示文稿 - 采用异步轮询模式
   async generatePresentation(params: GenerateRequest & {
     title: string;
     description?: string;
     userId?: string;
   }): Promise<AIPresentation> {
-    const { data } = await backendClient.post<any>('/ai/generate-presentation', params);
-    return normalizePresentation(data);
+    // 1. 发送请求，后端立即返回 taskId
+    const { data } = await backendClient.post<{ taskId: string, status: string }>('/ai/generate-presentation', params);
+    
+    if (!data.taskId) {
+      throw new Error('未获取到任务ID');
+    }
+
+    // 2. 封装轮询逻辑，让外部 UI 依然像等待一个 Promise 一样简单
+    return new Promise((resolve, reject) => {
+      const poll = async () => {
+        try {
+          // 查询任务状态
+          const res = await backendClient.get<{
+            id: string;
+            status: 'pending' | 'processing' | 'completed' | 'failed';
+            result?: any;
+            error?: string;
+          }>(`/ai/tasks/${data.taskId}`);
+
+          const task = res.data;
+
+          if (task.status === 'completed' && task.result) {
+            resolve(normalizePresentation(task.result));
+          } else if (task.status === 'failed') {
+            reject(new Error(task.error || 'AI 生成失败'));
+          } else {
+            // 继续轮询，每 3 秒查一次
+            setTimeout(poll, 3000);
+          }
+        } catch (error) {
+          // 轮询请求失败（可能是网络瞬时抖动），继续重试而不是直接报错
+          console.warn('轮询状态失败，将在 3 秒后重试...', error);
+          setTimeout(poll, 3000);
+        }
+      };
+
+      // 开始轮询
+      setTimeout(poll, 3000);
+    });
   },
 
   // 美化风格描述（用于优化用户的演示文稿描述）

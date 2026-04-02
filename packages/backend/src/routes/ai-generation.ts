@@ -4,6 +4,7 @@
 
 import { FastifyInstance } from 'fastify';
 import { generationService } from '@/services/ai/generation.service';
+import { taskService } from '@/services/ai/task.service';
 import { authenticate } from '@/utils/jwt';
 import { generateId } from '@/utils/id';
 import type { GenerateRequest, EditRequest } from '@/types/ai-presentation';
@@ -230,7 +231,7 @@ export async function aiGenerationRoutes(fastify: FastifyInstance) {
     }
   });
 
-  // 批量生成（创建完整演示文稿）
+  // 批量生成（创建完整演示文稿）- 异步任务轮询模式
   fastify.post<{
     Body: GenerateRequest & { title: string; description?: string };
   }>('/ai/generate-presentation', {
@@ -238,17 +239,12 @@ export async function aiGenerationRoutes(fastify: FastifyInstance) {
   }, async (request, reply) => {
     try {
       const body = request.body;
-
-      // 从JWT中获取userId (authenticate中间件已设置request.user)
       const userId = (request as any).user?.id;
 
       if (!userId) {
-        return reply.status(401).send({
-          error: '未登录',
-        });
+        return reply.status(401).send({ error: '未登录' });
       }
 
-      // 验证请求
       if (!body.title || !body.prompt || !body.styleId || !body.slideCount) {
         return reply.status(400).send({
           error: '缺少必要参数',
@@ -256,70 +252,110 @@ export async function aiGenerationRoutes(fastify: FastifyInstance) {
         });
       }
 
-      // 生成幻灯片
-      const result = await generationService.generatePresentation({
-        ...body,
-        userId,
-      });
+      // 创建一个异步任务
+      const taskId = taskService.createTask();
 
-      if (!result.success) {
-        return reply.status(500).send({
-          error: '生成失败',
-          message: result.message,
-        });
-      }
+      // 在后台异步执行耗时的生成逻辑
+      (async () => {
+        try {
+          taskService.updateTask(taskId, { status: 'processing' });
+          
+          const result = await generationService.generatePresentation({
+            ...body,
+            userId,
+          });
 
-      // 创建演示文稿
-      const { prisma } = await import('@/utils/db');
-      const presentation = await prisma.aIPresentation.create({
-        data: {
-          id: generateId(),
-          title: body.title,
-          description: body.description,
-          styleId: body.styleId,
-          userId,
-          metadata: JSON.stringify({
-            type: body.context?.presentationType,
-            duration: body.context?.duration,
-            targetAudience: body.context?.targetAudience,
-          }),
-          updatedAt: new Date(),
-          AISlide: {
-            create: result.slides.map((slide, index) => ({
+          if (!result.success) {
+            taskService.updateTask(taskId, { 
+              status: 'failed', 
+              error: result.message 
+            });
+            return;
+          }
+
+          // 创建演示文稿入库
+          const { prisma } = await import('@/utils/db');
+          const presentation = await prisma.aIPresentation.create({
+            data: {
               id: generateId(),
-              order: index,
-              html: slide.html,
-              css: slide.css,
-              js: slide.js,
-              title: slide.title,
-              description: slide.description,
-              annotations: JSON.stringify(slide.annotations || []),
+              title: body.title,
+              description: body.description,
+              styleId: body.styleId,
+              userId,
+              metadata: JSON.stringify({
+                type: body.context?.presentationType,
+                duration: body.context?.duration,
+                targetAudience: body.context?.targetAudience,
+              }),
               updatedAt: new Date(),
+              AISlide: {
+                create: result.slides.map((slide, index) => ({
+                  id: generateId(),
+                  order: index,
+                  html: slide.html,
+                  css: slide.css,
+                  js: slide.js,
+                  title: slide.title,
+                  description: slide.description,
+                  annotations: JSON.stringify(slide.annotations || []),
+                  updatedAt: new Date(),
+                })),
+              },
+            },
+            include: {
+              AISlide: true,
+            },
+          });
+
+          // 解析JSON字段作为最终返回结果
+          const parsedPresentation = {
+            ...presentation,
+            metadata: presentation.metadata ? JSON.parse(presentation.metadata) : undefined,
+            AISlide: presentation.AISlide.map(slide => ({
+              ...slide,
+              annotations: JSON.parse(slide.annotations),
             })),
-          },
-        },
-        include: {
-          AISlide: true,
-        },
-      });
+          };
 
-      // 解析JSON字段
-      const parsedPresentation = {
-        ...presentation,
-        metadata: presentation.metadata ? JSON.parse(presentation.metadata) : undefined,
-        AISlide: presentation.AISlide.map(slide => ({
-          ...slide,
-          annotations: JSON.parse(slide.annotations),
-        })),
-      };
+          // 任务完成，保存结果
+          taskService.updateTask(taskId, { 
+            status: 'completed', 
+            result: parsedPresentation 
+          });
 
-      return reply.status(201).send(parsedPresentation);
+        } catch (error) {
+          fastify.log.error({ err: error }, '异步生成演示文稿失败');
+          taskService.updateTask(taskId, { 
+            status: 'failed', 
+            error: error instanceof Error ? error.message : '未知后台错误' 
+          });
+        }
+      })();
+
+      // 立即返回任务ID
+      return reply.status(202).send({ taskId, status: 'pending' });
     } catch (error) {
-      fastify.log.error({ err: error }, '生成演示文稿失败');
+      fastify.log.error({ err: error }, '创建生成任务失败');
       return reply.status(500).send({
-        error: '生成演示文稿失败',
+        error: '创建任务失败',
         message: error instanceof Error ? error.message : '未知错误',
       });
     }
+  });
+
+  // 查询任务状态
+  fastify.get<{
+    Params: { taskId: string };
+  }>('/ai/tasks/:taskId', {
+    preHandler: authenticate,
+  }, async (request, reply) => {
+    const { taskId } = request.params;
+    const task = taskService.getTask(taskId);
+    
+    if (!task) {
+      return reply.status(404).send({ error: '任务不存在' });
+    }
+    
+    return reply.send(task);
   });
 }

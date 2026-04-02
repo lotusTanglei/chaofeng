@@ -220,6 +220,9 @@ export function resetApiSessionExpiredState() {
   // 重置会话过期状态
 }
 
+// 后端直接 URL（用于长时间操作，绕过 Next.js 代理超时）
+const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+
 export const apiClient = axios.create({
   baseURL: '/api',
   timeout: 120000, // 2分钟
@@ -227,6 +230,29 @@ export const apiClient = axios.create({
     'Content-Type': 'application/json',
   },
 });
+
+// 直接连接后端的客户端（用于长时间操作）
+export const backendClient = axios.create({
+  baseURL: `${BACKEND_URL}/api`,
+  timeout: 300000, // 5分钟（放宽超时限制，防止 AI 生成大纲慢导致前端主动断开）
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+// 为直接客户端添加认证拦截器
+backendClient.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem('token');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
 
 apiClient.interceptors.request.use(
   (config) => {
@@ -410,15 +436,23 @@ export const designStyleAPI = {
 // AI演示文稿API（新增）
 // ============================================================
 
+// 规范化演示文稿数据（后端返回 AISlide，前端使用 slides）
+function normalizePresentation(presentation: any): AIPresentation {
+  return {
+    ...presentation,
+    slides: presentation.AISlide || presentation.slides || [],
+  };
+}
+
 export const aiPresentationAPI = {
   async getAll(): Promise<AIPresentation[]> {
-    const { data } = await apiClient.get<AIPresentation[]>('/ai-presentations');
-    return data;
+    const { data } = await apiClient.get<any[]>('/ai-presentations');
+    return data.map(normalizePresentation);
   },
 
   async getById(id: string): Promise<AIPresentation> {
-    const { data } = await apiClient.get<AIPresentation>(`/ai-presentations/${id}`);
-    return data;
+    const { data } = await apiClient.get<any>(`/ai-presentations/${id}`);
+    return normalizePresentation(data);
   },
 
   async create(params: {
@@ -516,13 +550,29 @@ export const aiAPI = {
   },
 
   // 生成完整演示文稿
-  // userId 可选，后端会从 JWT token 中获取
+  // 使用直接后端连接，绕过 Next.js 代理超时
   async generatePresentation(params: GenerateRequest & {
     title: string;
     description?: string;
     userId?: string;
   }): Promise<AIPresentation> {
-    const { data } = await apiClient.post<AIPresentation>('/ai/generate-presentation', params);
+    const { data } = await backendClient.post<any>('/ai/generate-presentation', params);
+    return normalizePresentation(data);
+  },
+
+  // 美化风格描述（用于优化用户的演示文稿描述）
+  async beautifyStyleDescription(description: string): Promise<{ success: boolean; content: string }> {
+    const { data } = await backendClient.post<{ success: boolean; content: string }>('/ai/beautify-style', {
+      description,
+    });
+    return data;
+  },
+
+  // 美化设计风格规则（用于优化设计模板的 rules 字段）
+  async beautifyStyleRules(rules: string): Promise<{ success: boolean; content: string }> {
+    const { data } = await backendClient.post<{ success: boolean; content: string }>('/ai/beautify-rules', {
+      rules,
+    });
     return data;
   },
 };

@@ -26,7 +26,7 @@ class AnthropicClient implements ILLMClient {
     this.client = new Anthropic({
       apiKey: config.apiKey!,
       baseURL: config.baseURL,
-      timeout: config.timeout || 60000,
+      timeout: config.timeout || 300000, // 5 minutes default for complex generation tasks
     });
   }
 
@@ -98,7 +98,8 @@ class OpenAIClient implements ILLMClient {
     this.client = new OpenAI({
       apiKey: config.apiKey || 'sk-placeholder',  // 本地模型可能不需要key
       baseURL: config.baseURL,
-      timeout: config.timeout || 60000,
+      timeout: config.timeout || 300000, // 5 minutes default for complex generation tasks
+      maxRetries: 2, // 允许一定程度的重试
     });
   }
 
@@ -181,12 +182,20 @@ export class LLMClientFactory {
       case 'openai':
       case 'ollama':
       case 'custom':
-        // Ollama和自定义endpoint都兼容OpenAI API
+      case 'deepseek':
+      case 'glm':
+      case 'moonshot':
+      case 'qwen':
+      case 'zhipu':
+        // Ollama、DeepSeek、GLM、Moonshot、Qwen、智谱 等都兼容 OpenAI API
         client = new OpenAIClient(config);
         break;
 
       default:
-        throw new Error(`Unsupported LLM provider: ${config.provider}`);
+        // 未知提供商尝试使用 OpenAI 兼容模式
+        console.warn(`Unknown LLM provider: ${config.provider}, treating as OpenAI-compatible`);
+        client = new OpenAIClient(config);
+        break;
     }
 
     this.clients.set(key, client);
@@ -235,6 +244,17 @@ export class LLMClientFactory {
           baseURL: env.CUSTOM_LLM_BASE_URL || '',
           apiKey: env.CUSTOM_LLM_API_KEY,
           model: env.CUSTOM_LLM_MODEL || 'default',
+          temperature: 0.7,
+          maxTokens: 4096,
+        };
+
+      case 'zhipu':
+      case 'glm':
+        return {
+          provider: 'zhipu',
+          apiKey: env.ZHIPU_API_KEY || env.GLM_API_KEY || '',
+          baseURL: env.ZHIPU_BASE_URL || 'https://open.bigmodel.cn/api/paas/v4/',
+          model: env.ZHIPU_MODEL || 'glm-4-flash',
           temperature: 0.7,
           maxTokens: 4096,
         };

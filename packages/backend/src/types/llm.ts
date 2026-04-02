@@ -9,7 +9,7 @@
  */
 
 // LLM服务商类型
-export type LLMProvider = 'anthropic' | 'openai' | 'ollama' | 'custom';
+export type LLMProvider = 'anthropic' | 'openai' | 'ollama' | 'custom' | 'deepseek' | 'glm' | 'zhipu' | 'moonshot' | 'qwen';
 
 // 通用LLM配置
 export interface LLMConfig {

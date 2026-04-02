@@ -5,6 +5,7 @@
 import { FastifyInstance } from 'fastify';
 import { generationService } from '@/services/ai/generation.service';
 import { authenticate } from '@/utils/jwt';
+import { generateId } from '@/utils/id';
 import type { GenerateRequest, EditRequest } from '@/types/ai-presentation';
 
 export async function aiGenerationRoutes(fastify: FastifyInstance) {
@@ -113,6 +114,122 @@ export async function aiGenerationRoutes(fastify: FastifyInstance) {
     }
   });
 
+  // 美化设计风格规则
+  fastify.post<{
+    Body: { rules: string };
+  }>('/ai/beautify-rules', {
+    preHandler: authenticate,
+  }, async (request, reply) => {
+    try {
+      const { rules } = request.body;
+
+      const userId = (request as any).user?.id;
+
+      fastify.log.info({
+        msg: '收到规则美化请求',
+        userId,
+        rulesLength: rules?.length
+      });
+
+      if (!userId) {
+        return reply.status(401).send({
+          error: '未登录',
+        });
+      }
+
+      if (!rules || typeof rules !== 'string') {
+        return reply.status(400).send({
+          error: '缺少规则内容',
+        });
+      }
+
+      const beautified = await generationService.beautifyStyleRules(userId, rules);
+
+      fastify.log.info({
+        msg: '规则美化成功',
+        userId,
+        resultLength: beautified?.length
+      });
+
+      return reply.send({
+        success: true,
+        content: beautified,
+      });
+    } catch (error) {
+      fastify.log.error({
+        err: error,
+        msg: '美化设计规则失败',
+        userId: (request as any).user?.id,
+        errorDetails: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+      });
+      return reply.status(500).send({
+        error: '美化失败',
+        message: error instanceof Error ? error.message : '未知错误',
+      });
+    }
+  });
+
+  // 美化风格描述
+  fastify.post<{
+    Body: { description: string };
+  }>('/ai/beautify-style', {
+    preHandler: authenticate,
+  }, async (request, reply) => {
+    try {
+      const { description } = request.body;
+
+      // 从JWT中获取userId
+      const userId = (request as any).user?.id;
+
+      fastify.log.info({
+        msg: '收到美化请求',
+        userId,
+        descriptionLength: description?.length
+      });
+
+      if (!userId) {
+        fastify.log.error('美化请求缺少 userId');
+        return reply.status(401).send({
+          error: '未登录',
+        });
+      }
+
+      if (!description || typeof description !== 'string') {
+        return reply.status(400).send({
+          error: '缺少描述内容',
+        });
+      }
+
+      // 美化风格描述
+      const beautified = await generationService.beautifyStyleDescription(userId, description);
+
+      fastify.log.info({
+        msg: '美化成功',
+        userId,
+        resultLength: beautified?.length
+      });
+
+      return reply.send({
+        success: true,
+        content: beautified,
+      });
+    } catch (error) {
+      fastify.log.error({
+        err: error,
+        msg: '美化风格描述失败',
+        userId: (request as any).user?.id,
+        errorDetails: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+      });
+      return reply.status(500).send({
+        error: '美化失败',
+        message: error instanceof Error ? error.message : '未知错误',
+        details: error instanceof Error ? error.stack : undefined,
+      });
+    }
+  });
+
   // 批量生成（创建完整演示文稿）
   fastify.post<{
     Body: GenerateRequest & { title: string; description?: string };
@@ -156,17 +273,20 @@ export async function aiGenerationRoutes(fastify: FastifyInstance) {
       const { prisma } = await import('@/utils/db');
       const presentation = await prisma.aIPresentation.create({
         data: {
+          id: generateId(),
           title: body.title,
           description: body.description,
           styleId: body.styleId,
-          userId,  // 使用从JWT获取的userId
+          userId,
           metadata: JSON.stringify({
             type: body.context?.presentationType,
             duration: body.context?.duration,
             targetAudience: body.context?.targetAudience,
           }),
-          slides: {
+          updatedAt: new Date(),
+          AISlide: {
             create: result.slides.map((slide, index) => ({
+              id: generateId(),
               order: index,
               html: slide.html,
               css: slide.css,
@@ -174,11 +294,12 @@ export async function aiGenerationRoutes(fastify: FastifyInstance) {
               title: slide.title,
               description: slide.description,
               annotations: JSON.stringify(slide.annotations || []),
+              updatedAt: new Date(),
             })),
           },
         },
         include: {
-          slides: true,
+          AISlide: true,
         },
       });
 
@@ -186,7 +307,7 @@ export async function aiGenerationRoutes(fastify: FastifyInstance) {
       const parsedPresentation = {
         ...presentation,
         metadata: presentation.metadata ? JSON.parse(presentation.metadata) : undefined,
-        slides: presentation.slides.map(slide => ({
+        AISlide: presentation.AISlide.map(slide => ({
           ...slide,
           annotations: JSON.parse(slide.annotations),
         })),

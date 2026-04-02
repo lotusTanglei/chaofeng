@@ -5,6 +5,7 @@
 import { FastifyInstance } from 'fastify';
 import { PrismaClient } from '@prisma/client';
 import { authenticate } from '@/utils/jwt';
+import { generateId } from '@/utils/id';
 import type { AIPresentation, AISlide, PresentationMetadata } from '../types/ai-presentation';
 
 const prisma = new PrismaClient();
@@ -21,7 +22,7 @@ export async function aiPresentationRoutes(fastify: FastifyInstance) {
       const presentations = await prisma.aIPresentation.findMany({
         where: { userId },
         include: {
-          slides: {
+          AISlide: {
             orderBy: { order: 'asc' },
           },
         },
@@ -32,7 +33,7 @@ export async function aiPresentationRoutes(fastify: FastifyInstance) {
       const parsedPresentations = presentations.map(presentation => ({
         ...presentation,
         metadata: presentation.metadata ? JSON.parse(presentation.metadata) : undefined,
-        slides: presentation.slides.map(slide => ({
+        AISlide: presentation.AISlide.map(slide => ({
           ...slide,
           annotations: JSON.parse(slide.annotations),
         })),
@@ -60,7 +61,7 @@ export async function aiPresentationRoutes(fastify: FastifyInstance) {
         const presentation = await prisma.aIPresentation.findUnique({
           where: { id },
           include: {
-            slides: {
+            AISlide: {
               orderBy: { order: 'asc' },
             },
           },
@@ -83,7 +84,7 @@ export async function aiPresentationRoutes(fastify: FastifyInstance) {
         const parsedPresentation = {
           ...presentation,
           metadata: presentation.metadata ? JSON.parse(presentation.metadata) : undefined,
-          slides: presentation.slides.map(slide => ({
+          AISlide: presentation.AISlide.map(slide => ({
             ...slide,
             annotations: JSON.parse(slide.annotations),
           })),
@@ -131,13 +132,16 @@ export async function aiPresentationRoutes(fastify: FastifyInstance) {
 
       const presentation = await prisma.aIPresentation.create({
         data: {
+          id: generateId(),
           title: body.title,
           description: body.description,
           styleId: body.styleId,
-          userId,  // 使用从JWT获取的userId
+          userId,
           metadata: body.metadata ? JSON.stringify(body.metadata) : null,
-          slides: {
+          updatedAt: new Date(),
+          AISlide: {
             create: body.slides.map((slide, index) => ({
+              id: generateId(),
               order: index,
               html: slide.html,
               css: slide.css,
@@ -145,11 +149,12 @@ export async function aiPresentationRoutes(fastify: FastifyInstance) {
               title: slide.title,
               description: slide.description,
               annotations: JSON.stringify(slide.annotations),
+              updatedAt: new Date(),
             })),
           },
         },
         include: {
-          slides: true,
+          AISlide: true,
         },
       });
 
@@ -157,7 +162,7 @@ export async function aiPresentationRoutes(fastify: FastifyInstance) {
       const parsedPresentation = {
         ...presentation,
         metadata: presentation.metadata ? JSON.parse(presentation.metadata) : undefined,
-        slides: presentation.slides.map(slide => ({
+        AISlide: presentation.AISlide.map(slide => ({
           ...slide,
           annotations: JSON.parse(slide.annotations),
         })),
@@ -219,7 +224,7 @@ export async function aiPresentationRoutes(fastify: FastifyInstance) {
         where: { id },
         data: updateData,
         include: {
-          slides: {
+          AISlide: {
             orderBy: { order: 'asc' },
           },
         },
@@ -229,7 +234,7 @@ export async function aiPresentationRoutes(fastify: FastifyInstance) {
       const parsedPresentation = {
         ...presentation,
         metadata: presentation.metadata ? JSON.parse(presentation.metadata) : undefined,
-        slides: presentation.slides.map(slide => ({
+        AISlide: presentation.AISlide.map(slide => ({
           ...slide,
           annotations: JSON.parse(slide.annotations),
         })),
@@ -408,6 +413,7 @@ export async function aiPresentationRoutes(fastify: FastifyInstance) {
 
       const slide = await prisma.aISlide.create({
         data: {
+          id: generateId(),
           presentationId,
           order: newOrder,
           html: body.html,
@@ -416,6 +422,7 @@ export async function aiPresentationRoutes(fastify: FastifyInstance) {
           title: body.title,
           description: body.description,
           annotations: JSON.stringify(body.annotations || []),
+          updatedAt: new Date(),
         },
       });
 

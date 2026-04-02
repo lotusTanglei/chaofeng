@@ -183,14 +183,14 @@ export function checkOwnership(resourceType: 'ai-presentation' | 'ai-slide') {
 
     const slide = await prisma.aISlide.findUnique({
       where: { id: resourceId },
-      include: { presentation: { select: { userId: true } } },
+      include: { AIPresentation: { select: { userId: true } } },
     });
 
     if (!slide) {
       throw new AppError(404, ErrorCode.NOT_FOUND, '幻灯片不存在');
     }
 
-    if (slide.presentation.userId !== userId) {
+    if (slide.AIPresentation.userId !== userId) {
       throw new AppError(403, ErrorCode.FORBIDDEN, '无权访问该幻灯片');
     }
   };

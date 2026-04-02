@@ -1,6 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -10,29 +7,41 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ============================================================
-// 用户系统（保留）
-// ============================================================
+model AIPresentation {
+  id          String      @id
+  title       String
+  description String?
+  styleId     String
+  userId      String
+  metadata    String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime
+  User        User        @relation(fields: [userId], references: [id])
+  DesignStyle DesignStyle @relation(fields: [styleId], references: [id])
+  AISlide     AISlide[]
+}
 
-model User {
-  id          String    @id @default(cuid())
-  email       String?   @unique
-  name        String?
-  image       String?
-  apiKey      String?
-  apiProvider String?
-  apiUrl      String?
-  apiModel    String?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-  accounts    Account[]
-  presentations AIPresentation[]
-  sessions    Session[]
-  llmConfigs  LlmConfig[]
+model AISlide {
+  id             String         @id
+  presentationId String
+  order          Int
+  html           String
+  css            String
+  js             String?
+  title          String
+  description    String?
+  thumbnail      String?
+  annotations    String
+  version        Int            @default(1)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime
+  AIPresentation AIPresentation @relation(fields: [presentationId], references: [id], onDelete: Cascade)
+
+  @@index([presentationId, order])
 }
 
 model Account {
-  id                String  @id @default(cuid())
+  id                String  @id
   userId            String
   type              String
   provider          String
@@ -44,17 +53,87 @@ model Account {
   scope             String?
   id_token          String?
   session_state     String?
-  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  User              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerAccountId])
 }
 
+model ApiKey {
+  id        String   @id
+  name      String
+  key       String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime
+}
+
+model DesignStyle {
+  id             String           @id
+  name           String
+  description    String
+  category       String
+  rules          String
+  colorPalette   String
+  typography     String
+  spacing        String
+  effects        String?
+  examples       String
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime
+  AIPresentation AIPresentation[]
+}
+
+model GenerationHistory {
+  id                  String   @id
+  presentationId      String
+  userId              String
+  prompt              String
+  generatedSlides     Int
+  acceptedEdits       Int
+  rejectedSuggestions Int
+  feedback            String?
+  createdAt           DateTime @default(now())
+}
+
+model LLMConfig {
+  id        String   @id
+  userId    String
+  name      String
+  provider  String
+  baseURL   String
+  apiKey    String
+  model     String
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime
+  User      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
 model Session {
-  id           String   @id @default(cuid())
+  id           String   @id
   sessionToken String   @unique
   userId       String
   expires      DateTime
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  User         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id             String           @id
+  email          String?          @unique
+  name           String?
+  image          String?
+  apiKey         String?
+  apiProvider    String?
+  apiUrl         String?
+  apiModel       String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime
+  AIPresentation AIPresentation[]
+  Account        Account[]
+  LLMConfig      LLMConfig[]
+  Session        Session[]
 }
 
 model VerificationToken {
@@ -63,131 +142,4 @@ model VerificationToken {
   expires    DateTime
 
   @@unique([identifier, token])
-}
-
-// ============================================================
-// 新架构：AI生成完整HTML/CSS
-// ============================================================
-
-// 设计风格
-model DesignStyle {
-  id          String   @id @default(cuid())
-  name        String
-  description String
-  category    String
-
-  // AI学习的设计规则（Markdown格式）
-  rules       String
-
-  // 视觉规范（JSON）
-  colorPalette String   // {primary, secondary, background, text}
-  typography  String   // {fonts, sizes, weights}
-  spacing     String   // {section, element, text}
-  effects     String?  // 特效定义
-
-  // 参考样例
-  examples    String   // JSON array of example URLs
-
-  presentations    AIPresentation[]
-
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-}
-
-// AI生成的演示文稿
-model AIPresentation {
-  id          String      @id @default(cuid())
-  title       String
-  description String?
-  styleId     String
-  userId      String
-
-  // 关联
-  style       DesignStyle @relation(fields: [styleId], references: [id])
-  user        User        @relation(fields: [userId], references: [id])
-  slides      AISlide[]
-
-  // 元数据
-  metadata    String?     // JSON：{type, duration, targetAudience}
-
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
-}
-
-// AI生成的幻灯片（核心：完整代码）
-model AISlide {
-  id          String        @id @default(cuid())
-  presentationId String
-  order       Int
-
-  // 关联
-  presentation AIPresentation @relation(fields: [presentationId], references: [id], onDelete: Cascade)
-
-  // 核心：完整代码
-  html        String        // 完整的HTML代码
-  css         String        // 完整的CSS代码
-  js          String?       // 可选的JavaScript代码
-
-  // 元数据
-  title       String
-  description String?
-  thumbnail   String?
-
-  // AI生成的注释（帮助编辑）
-  annotations String        // JSON array of ElementAnnotation
-
-  // 版本控制
-  version     Int           @default(1)
-
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
-
-  @@index([presentationId, order])
-}
-
-// AI生成历史（用于学习用户偏好）
-model GenerationHistory {
-  id          String   @id @default(cuid())
-  presentationId String
-  userId      String
-
-  prompt      String   // 用户输入
-  generatedSlides Int  // 生成的幻灯片数
-  acceptedEdits  Int    // 用户接受的编辑数
-  rejectedSuggestions Int // 用户拒绝的建议数
-
-  // 用户反馈
-  feedback    String?  // JSON: detailed feedback
-
-  createdAt   DateTime @default(now())
-}
-
-// API密钥（用于Claude API等）
-model ApiKey {
-  id          String   @id @default(cuid())
-  name        String
-  key         String   // 加密存储
-  isActive    Boolean  @default(true)
-
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-}
-
-// LLM配置（支持多个AI模型配置）
-model LlmConfig {
-  id          String   @id @default(cuid())
-  userId      String
-  name        String   // 配置名称，如"我的DeepSeek"
-  provider    String   // anthropic, openai-compatible, deepseek, glm, ollama, custom
-  baseURL     String   // API地址
-  apiKey      String   // 加密存储
-  model       String   // 模型名称
-  isDefault   Boolean  @default(false)
-
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  @@index([userId])
 }

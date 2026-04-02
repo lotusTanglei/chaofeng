@@ -59,6 +59,10 @@
     @apply border-border;
   }
 
+  html {
+    font-size: 16px;
+  }
+
   body {
     @apply bg-background text-foreground;
     font-feature-settings: "rlig" 1, "calt" 1;
@@ -66,6 +70,7 @@
     min-height: 100vh;
     position: relative;
     overflow-x: hidden;
+    line-height: 1.5;
   }
 
   /* 网格背景效果 */

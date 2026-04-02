@@ -8,6 +8,7 @@ import { PrismaClient } from '@prisma/client';
 import { encrypt, decrypt } from '../utils/encryption';
 import { authenticate } from '@/utils/jwt';
 import { handleUnknownError } from '@/utils/error-handler';
+import { generateId } from '@/utils/id';
 import axios from 'axios';
 
 const prisma = new PrismaClient();
@@ -35,7 +36,7 @@ export const PRESET_PROVIDERS = {
   glm: {
     name: 'GLM (智谱AI)',
     baseURL: 'https://open.bigmodel.cn/api/paas/v4',
-    models: ['glm-4', 'glm-4-flash', 'glm-3-turbo'],
+    models: ['glm-4-flash', 'glm-4', 'glm-5', 'glm-3-turbo'],
   },
   moonshot: {
     name: 'Moonshot (月之暗面)',
@@ -78,7 +79,7 @@ export async function llmConfigRoutes(fastify: FastifyInstance) {
         return reply.status(401).send({ error: '未登录' });
       }
 
-      const configs = await prisma.llmConfig.findMany({
+      const configs = await prisma.lLMConfig.findMany({
         where: { userId },
         orderBy: [
           { isDefault: 'desc' },
@@ -117,7 +118,7 @@ export async function llmConfigRoutes(fastify: FastifyInstance) {
         return reply.status(401).send({ error: '未登录' });
       }
 
-      const config = await prisma.llmConfig.findFirst({
+      const config = await prisma.lLMConfig.findFirst({
         where: { id, userId },
       });
 
@@ -168,14 +169,15 @@ export async function llmConfigRoutes(fastify: FastifyInstance) {
 
       // 如果设为默认，先取消其他默认配置
       if (isDefault) {
-        await prisma.llmConfig.updateMany({
+        await prisma.lLMConfig.updateMany({
           where: { userId, isDefault: true },
           data: { isDefault: false },
         });
       }
 
-      const config = await prisma.llmConfig.create({
+      const config = await prisma.lLMConfig.create({
         data: {
+          id: generateId(),
           userId,
           name,
           provider,
@@ -183,6 +185,7 @@ export async function llmConfigRoutes(fastify: FastifyInstance) {
           apiKey: encrypt(apiKey),
           model,
           isDefault: isDefault ?? false,
+          updatedAt: new Date(),
         },
       });
 
@@ -226,7 +229,7 @@ export async function llmConfigRoutes(fastify: FastifyInstance) {
       }
 
       // 检查配置是否存在且属于当前用户
-      const existing = await prisma.llmConfig.findFirst({
+      const existing = await prisma.lLMConfig.findFirst({
         where: { id, userId },
       });
 
@@ -236,7 +239,7 @@ export async function llmConfigRoutes(fastify: FastifyInstance) {
 
       // 如果设为默认，先取消其他默认配置
       if (isDefault) {
-        await prisma.llmConfig.updateMany({
+        await prisma.lLMConfig.updateMany({
           where: { userId, isDefault: true },
           data: { isDefault: false },
         });
@@ -250,7 +253,7 @@ export async function llmConfigRoutes(fastify: FastifyInstance) {
       if (model !== undefined) updateData.model = model;
       if (isDefault !== undefined) updateData.isDefault = isDefault;
 
-      const config = await prisma.llmConfig.update({
+      const config = await prisma.lLMConfig.update({
         where: { id },
         data: updateData,
       });
@@ -284,7 +287,7 @@ export async function llmConfigRoutes(fastify: FastifyInstance) {
       }
 
       // 检查配置是否存在且属于当前用户
-      const existing = await prisma.llmConfig.findFirst({
+      const existing = await prisma.lLMConfig.findFirst({
         where: { id, userId },
       });
 
@@ -293,13 +296,13 @@ export async function llmConfigRoutes(fastify: FastifyInstance) {
       }
 
       // 取消其他默认配置
-      await prisma.llmConfig.updateMany({
+      await prisma.lLMConfig.updateMany({
         where: { userId, isDefault: true },
         data: { isDefault: false },
       });
 
       // 设置当前为默认
-      const config = await prisma.llmConfig.update({
+      const config = await prisma.lLMConfig.update({
         where: { id },
         data: { isDefault: true },
       });
@@ -326,7 +329,7 @@ export async function llmConfigRoutes(fastify: FastifyInstance) {
       }
 
       // 检查配置是否存在且属于当前用户
-      const existing = await prisma.llmConfig.findFirst({
+      const existing = await prisma.lLMConfig.findFirst({
         where: { id, userId },
       });
 
@@ -334,7 +337,7 @@ export async function llmConfigRoutes(fastify: FastifyInstance) {
         return reply.status(404).send({ error: '配置不存在' });
       }
 
-      await prisma.llmConfig.delete({
+      await prisma.lLMConfig.delete({
         where: { id },
       });
 
@@ -358,7 +361,7 @@ export async function llmConfigRoutes(fastify: FastifyInstance) {
         return reply.status(401).send({ error: '未登录' });
       }
 
-      const config = await prisma.llmConfig.findFirst({
+      const config = await prisma.lLMConfig.findFirst({
         where: { id, userId },
       });
 

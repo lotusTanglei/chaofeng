@@ -6,6 +6,7 @@ import { FastifyInstance } from 'fastify';
 import { PrismaClient } from '@prisma/client';
 import type { DesignStyle } from '../types/ai-presentation';
 import { sendAPIError, handleUnknownError } from '@/utils/error-handler';
+import { generateId } from '@/utils/id';
 
 const prisma = new PrismaClient();
 
@@ -81,6 +82,7 @@ export async function designStyleRoutes(fastify: FastifyInstance) {
       // 将对象序列化为JSON字符串
       const style = await prisma.designStyle.create({
         data: {
+          id: generateId(),
           name: body.name,
           description: body.description,
           category: body.category,
@@ -90,6 +92,7 @@ export async function designStyleRoutes(fastify: FastifyInstance) {
           spacing: JSON.stringify(body.spacing),
           effects: body.effects ? JSON.stringify(body.effects) : null,
           examples: JSON.stringify(body.examples),
+          updatedAt: new Date(),
         },
       });
 

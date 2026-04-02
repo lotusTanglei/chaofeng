@@ -32,17 +32,6 @@ const PRESET_PROVIDERS = [
   { value: 'custom', label: '自定义', baseURL: '' },
 ];
 
-const DEFAULT_MODELS: Record<string, string[]> = {
-  anthropic: ['claude-3-5-sonnet-20241022', 'claude-3-opus-20240229', 'claude-3-haiku-20240307'],
-  openai: ['gpt-4-turbo', 'gpt-4', 'gpt-3.5-turbo'],
-  deepseek: ['deepseek-chat', 'deepseek-coder'],
-  glm: ['glm-4', 'glm-4-flash', 'glm-3-turbo'],
-  moonshot: ['moonshot-v1-8k', 'moonshot-v1-32k', 'moonshot-v1-128k'],
-  qwen: ['qwen-turbo', 'qwen-plus', 'qwen-max'],
-  ollama: ['llama3', 'llama2', 'mistral', 'codellama', 'qwen2'],
-  custom: [],
-};
-
 interface LLMConfig {
   id: string;
   name: string;
@@ -73,8 +62,6 @@ export function SettingsView() {
   const [formApiKey, setFormApiKey] = useState('');
   const [formModel, setFormModel] = useState('deepseek-chat');
 
-  const currentModels = DEFAULT_MODELS[formProvider] || [];
-
   // 加载配置列表
   useEffect(() => {
     loadConfigs();
@@ -98,12 +85,6 @@ export function SettingsView() {
     const preset = PRESET_PROVIDERS.find(p => p.value === provider);
     if (preset) {
       setFormBaseURL(preset.baseURL);
-    }
-    const models = DEFAULT_MODELS[provider] || [];
-    if (models.length > 0) {
-      setFormModel(models[0]);
-    } else {
-      setFormModel('');
     }
     setTestResult(null);
   }
@@ -366,24 +347,15 @@ export function SettingsView() {
               {/* 模型名称 */}
               <div className="space-y-2">
                 <Label className="text-white">模型名称</Label>
-                {currentModels.length > 0 ? (
-                  <select
-                    value={formModel}
-                    onChange={(e) => { setFormModel(e.target.value); setTestResult(null); }}
-                    className="w-full px-4 py-2 rounded-lg bg-slate-800 border border-white/10 text-white focus:border-cyan-500 focus:outline-none"
-                  >
-                    {currentModels.map((m) => (
-                      <option key={m} value={m}>{m}</option>
-                    ))}
-                  </select>
-                ) : (
-                  <Input
-                    value={formModel}
-                    onChange={(e) => { setFormModel(e.target.value); setTestResult(null); }}
-                    placeholder="输入模型名称"
-                    className="bg-slate-800 border-white/10 text-white"
-                  />
-                )}
+                <Input
+                  value={formModel}
+                  onChange={(e) => { setFormModel(e.target.value); setTestResult(null); }}
+                  placeholder="例如：deepseek-chat / gpt-4o / claude-3-5-sonnet-20241022"
+                  className="bg-slate-800 border-white/10 text-white"
+                />
+                <p className="text-xs text-gray-500">
+                  手动输入模型名称以兼容任意 OpenAI 兼容或私有模型服务。
+                </p>
               </div>
 
               {/* 测试结果 */}

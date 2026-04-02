@@ -37,7 +37,12 @@ export function PresentationsView() {
   const loadPresentations = async () => {
     try {
       const data = await aiPresentationAPI.getAll();
-      setPresentations(data);
+      // 规范化数据：后端返回 AISlide，前端使用 slides
+      const normalizedData = data.map((p: any) => ({
+        ...p,
+        slides: p.AISlide || p.slides || [],
+      }));
+      setPresentations(normalizedData);
     } catch (error) {
       console.error('加载演示文稿失败:', error);
       toast({
@@ -80,8 +85,8 @@ export function PresentationsView() {
     return (
       <div className="flex-1 flex items-center justify-center">
         <div className="text-center">
-          <Loader2 className="w-12 h-12 text-cyan-400 animate-spin mx-auto mb-4" />
-          <p className="text-gray-400">加载演示文稿中...</p>
+          <Loader2 className="w-16 h-16 text-cyan-400 animate-spin mx-auto mb-6" />
+          <p className="text-xl text-gray-400">加载演示文稿中...</p>
         </div>
       </div>
     );
@@ -90,45 +95,41 @@ export function PresentationsView() {
   return (
     <div className="flex-1 flex flex-col">
       {/* 头部 */}
-      <div className="h-14 px-6 flex items-center justify-between border-b border-white/10 bg-slate-900/50">
-        <h1 className="text-lg font-semibold text-white">我的演示文稿</h1>
+      <div className="h-20 px-8 flex items-center justify-between border-b border-white/10 bg-slate-900/50">
+        <h1 className="text-2xl font-bold text-white">我的演示文稿</h1>
         <Button
           onClick={goToWizard}
-          className="bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-600 hover:to-blue-600"
+          size="lg"
+          className="bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-600 hover:to-blue-600 h-12 px-6 text-lg"
         >
-          <Sparkles className="w-4 h-4 mr-2" />
+          <Sparkles className="w-5 h-5 mr-2" />
           新建演示文稿
         </Button>
       </div>
 
       {/* 内容区 */}
-      <div className="flex-1 p-6 overflow-auto">
+      <div className="flex-1 p-5 overflow-auto">
         {presentations.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center py-20">
-            <div className="w-24 h-24 rounded-full bg-slate-800 flex items-center justify-center mb-6">
-              <FolderOpen className="w-12 h-12 text-gray-600" />
+            <div className="w-20 h-20 rounded-full bg-slate-800 flex items-center justify-center mb-4">
+              <FolderOpen className="w-10 h-10 text-gray-500" />
             </div>
-            <h2 className="text-2xl font-bold text-white mb-3">
-              还没有演示文稿
-            </h2>
-            <p className="text-gray-400 mb-8">
-              开始创建你的第一个 AI 生成的演示文稿吧
-            </p>
+            <h2 className="text-lg font-semibold text-white mb-2">还没有演示文稿</h2>
+            <p className="text-sm text-gray-400 mb-5">开始创建你的第一个 AI 生成的演示文稿</p>
             <Button
               onClick={goToWizard}
-              size="lg"
-              className="bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-600 hover:to-blue-600 px-8"
+              className="bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-600 hover:to-blue-600 h-10 px-6"
             >
-              <Sparkles className="w-5 h-5 mr-2" />
+              <Sparkles className="w-4 h-4 mr-2" />
               创建演示文稿
             </Button>
           </div>
         ) : (
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
             {presentations.map((presentation) => (
               <div
                 key={presentation.id}
-                className="group bg-slate-900/50 backdrop-blur-sm rounded-lg border border-white/10 hover:border-cyan-500/50 transition-all duration-200 overflow-hidden"
+                className="group bg-slate-900/50 rounded-lg border border-white/10 hover:border-cyan-500/30 transition-all overflow-hidden hover:shadow-lg hover:shadow-cyan-500/10"
               >
                 {/* 缩略图 */}
                 <div
@@ -154,33 +155,32 @@ export function PresentationsView() {
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center">
-                      <Sparkles className="w-12 h-12 text-gray-700" />
+                      <Sparkles className="w-10 h-10 text-gray-700" />
                     </div>
                   )}
 
                   {/* 幻灯片数量标记 */}
                   {presentation.slides.length > 0 && (
-                    <div className="absolute bottom-2 right-2 bg-black/60 backdrop-blur-sm px-2 py-1 rounded text-xs text-white">
+                    <div className="absolute bottom-2 right-2 bg-black/60 backdrop-blur-sm px-2 py-0.5 rounded text-xs text-white">
                       {presentation.slides.length} 页
                     </div>
                   )}
                 </div>
 
                 {/* 信息 */}
-                <div className="p-4">
-                  <h3 className="text-base font-semibold text-white mb-1 line-clamp-1">
+                <div className="p-3">
+                  <h3 className="text-sm font-medium text-white mb-1 line-clamp-1">
                     {presentation.title}
                   </h3>
                   {presentation.description && (
-                    <p className="text-sm text-gray-400 mb-3 line-clamp-2">
+                    <p className="text-xs text-gray-400 mb-2 line-clamp-2">
                       {presentation.description}
                     </p>
                   )}
 
                   {/* 元数据 */}
-                  <div className="flex items-center gap-2 text-xs text-gray-500 mb-4">
+                  <div className="flex items-center gap-2 text-xs text-gray-500 mb-3">
                     <span>
-                      更新于{' '}
                       {formatDistanceToNow(new Date(presentation.updatedAt), {
                         locale: zhCN,
                         addSuffix: true,
@@ -192,32 +192,32 @@ export function PresentationsView() {
                   <div className="flex items-center gap-2">
                     <Button
                       onClick={() => goToPreview(presentation.id)}
-                      variant="outline"
+                      variant="ghost"
                       size="sm"
-                      className="flex-1 border-gray-700 text-gray-300 hover:text-white hover:border-cyan-500"
+                      className="flex-1 h-8 text-xs text-gray-400 hover:text-white hover:bg-white/5"
                     >
-                      <Eye className="w-4 h-4 mr-1" />
+                      <Eye className="w-3 h-3 mr-1" />
                       预览
                     </Button>
                     <Button
                       onClick={() => goToEditor(presentation.id)}
-                      className="flex-1 bg-cyan-500 hover:bg-cyan-600 text-white"
                       size="sm"
+                      className="flex-1 h-8 text-xs bg-cyan-500/90 hover:bg-cyan-500 text-white"
                     >
-                      <Edit3 className="w-4 h-4 mr-1" />
+                      <Edit3 className="w-3 h-3 mr-1" />
                       编辑
                     </Button>
                     <Button
                       onClick={() => handleDelete(presentation.id, presentation.title)}
                       disabled={deletingId === presentation.id}
-                      variant="outline"
+                      variant="ghost"
                       size="sm"
-                      className="border-gray-700 text-gray-400 hover:text-red-400 hover:border-red-400"
+                      className="h-8 w-8 text-xs text-gray-400 hover:text-red-400 hover:bg-red-500/10"
                     >
                       {deletingId === presentation.id ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <Loader2 className="w-3 h-3 animate-spin" />
                       ) : (
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="w-3 h-3" />
                       )}
                     </Button>
                   </div>

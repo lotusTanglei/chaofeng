@@ -14,7 +14,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { Save, Eye, EyeOff, Key, Settings, Loader2, ChevronLeft } from 'lucide-react';
 
 interface LLMSettings {
-  provider: 'anthropic' | 'openai' | 'ollama' | 'custom';
+  provider: 'anthropic' | 'openai' | 'deepseek' | 'glm' | 'moonshot' | 'qwen' | 'ollama' | 'custom';
   apiKey: string;
   baseURL?: string;
   model: string;
@@ -129,6 +129,14 @@ export default function SettingsPage() {
         return 'claude-3-5-sonnet-20241022';
       case 'openai':
         return 'gpt-4-turbo';
+      case 'deepseek':
+        return 'deepseek-chat';
+      case 'glm':
+        return 'glm-4-flash';
+      case 'moonshot':
+        return 'moonshot-v1-8k';
+      case 'qwen':
+        return 'qwen-turbo';
       case 'ollama':
         return 'llama2';
       case 'custom':
@@ -144,8 +152,16 @@ export default function SettingsPage() {
         return 'https://api.anthropic.com';
       case 'openai':
         return 'https://api.openai.com/v1';
+      case 'deepseek':
+        return 'https://api.deepseek.com/v1';
+      case 'glm':
+        return 'https://open.bigmodel.cn/api/paas/v4';
+      case 'moonshot':
+        return 'https://api.moonshot.cn/v1';
+      case 'qwen':
+        return 'https://dashscope.aliyuncs.com/compatible-mode/v1';
       case 'ollama':
-        return 'http://localhost:11434';
+        return 'http://localhost:11434/v1';
       case 'custom':
         return '';
       default:
@@ -195,11 +211,11 @@ export default function SettingsPage() {
               {/* 服务商选择 */}
               <div>
                 <Label className="text-white mb-3 block">AI服务商</Label>
-                <div className="grid md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                   <button
                     onClick={() => handleProviderChange('anthropic')}
                     className={`
-                      p-4 rounded-lg border-2 text-left transition-all
+                      p-3 rounded-lg border-2 text-left transition-all
                       ${
                         settings.provider === 'anthropic'
                           ? 'border-cyan-500 bg-cyan-950/30'
@@ -207,14 +223,14 @@ export default function SettingsPage() {
                       }
                     `}
                   >
-                    <div className="font-semibold text-white mb-1">Anthropic Claude</div>
-                    <div className="text-sm text-gray-400">推荐使用，生成质量最佳</div>
+                    <div className="font-medium text-white text-sm">Anthropic</div>
+                    <div className="text-xs text-gray-400">Claude 系列</div>
                   </button>
 
                   <button
                     onClick={() => handleProviderChange('openai')}
                     className={`
-                      p-4 rounded-lg border-2 text-left transition-all
+                      p-3 rounded-lg border-2 text-left transition-all
                       ${
                         settings.provider === 'openai'
                           ? 'border-cyan-500 bg-cyan-950/30'
@@ -222,14 +238,74 @@ export default function SettingsPage() {
                       }
                     `}
                   >
-                    <div className="font-semibold text-white mb-1">OpenAI GPT</div>
-                    <div className="text-sm text-gray-400">支持GPT-4等模型</div>
+                    <div className="font-medium text-white text-sm">OpenAI</div>
+                    <div className="text-xs text-gray-400">GPT 系列</div>
+                  </button>
+
+                  <button
+                    onClick={() => handleProviderChange('deepseek')}
+                    className={`
+                      p-3 rounded-lg border-2 text-left transition-all
+                      ${
+                        settings.provider === 'deepseek'
+                          ? 'border-cyan-500 bg-cyan-950/30'
+                          : 'border-gray-700 bg-slate-800/50 hover:border-gray-600'
+                      }
+                    `}
+                  >
+                    <div className="font-medium text-white text-sm">DeepSeek</div>
+                    <div className="text-xs text-gray-400">深度求索</div>
+                  </button>
+
+                  <button
+                    onClick={() => handleProviderChange('glm')}
+                    className={`
+                      p-3 rounded-lg border-2 text-left transition-all
+                      ${
+                        settings.provider === 'glm'
+                          ? 'border-cyan-500 bg-cyan-950/30'
+                          : 'border-gray-700 bg-slate-800/50 hover:border-gray-600'
+                      }
+                    `}
+                  >
+                    <div className="font-medium text-white text-sm">智谱 GLM</div>
+                    <div className="text-xs text-gray-400">国产大模型</div>
+                  </button>
+
+                  <button
+                    onClick={() => handleProviderChange('moonshot')}
+                    className={`
+                      p-3 rounded-lg border-2 text-left transition-all
+                      ${
+                        settings.provider === 'moonshot'
+                          ? 'border-cyan-500 bg-cyan-950/30'
+                          : 'border-gray-700 bg-slate-800/50 hover:border-gray-600'
+                      }
+                    `}
+                  >
+                    <div className="font-medium text-white text-sm">Moonshot</div>
+                    <div className="text-xs text-gray-400">月之暗面</div>
+                  </button>
+
+                  <button
+                    onClick={() => handleProviderChange('qwen')}
+                    className={`
+                      p-3 rounded-lg border-2 text-left transition-all
+                      ${
+                        settings.provider === 'qwen'
+                          ? 'border-cyan-500 bg-cyan-950/30'
+                          : 'border-gray-700 bg-slate-800/50 hover:border-gray-600'
+                      }
+                    `}
+                  >
+                    <div className="font-medium text-white text-sm">通义千问</div>
+                    <div className="text-xs text-gray-400">阿里云</div>
                   </button>
 
                   <button
                     onClick={() => handleProviderChange('ollama')}
                     className={`
-                      p-4 rounded-lg border-2 text-left transition-all
+                      p-3 rounded-lg border-2 text-left transition-all
                       ${
                         settings.provider === 'ollama'
                           ? 'border-cyan-500 bg-cyan-950/30'
@@ -237,14 +313,14 @@ export default function SettingsPage() {
                       }
                     `}
                   >
-                    <div className="font-semibold text-white mb-1">Ollama (本地)</div>
-                    <div className="text-sm text-gray-400">本地运行，无需API密钥</div>
+                    <div className="font-medium text-white text-sm">Ollama</div>
+                    <div className="text-xs text-gray-400">本地模型</div>
                   </button>
 
                   <button
                     onClick={() => handleProviderChange('custom')}
                     className={`
-                      p-4 rounded-lg border-2 text-left transition-all
+                      p-3 rounded-lg border-2 text-left transition-all
                       ${
                         settings.provider === 'custom'
                           ? 'border-cyan-500 bg-cyan-950/30'
@@ -252,8 +328,8 @@ export default function SettingsPage() {
                       }
                     `}
                   >
-                    <div className="font-semibold text-white mb-1">自定义endpoint</div>
-                    <div className="text-sm text-gray-400">兼容OpenAI API格式</div>
+                    <div className="font-medium text-white text-sm">自定义</div>
+                    <div className="text-xs text-gray-400">OpenAI 兼容</div>
                   </button>
                 </div>
               </div>
@@ -328,18 +404,22 @@ export default function SettingsPage() {
               {/* 快速配置 */}
               <div>
                 <Label className="text-white mb-3 block">快速配置</Label>
-                <div className="space-y-2">
-                  <div className="bg-slate-800/50 rounded p-4">
-                    <div className="text-sm text-gray-400 mb-2">Anthropic Claude (推荐)</div>
-                    <div className="text-xs text-gray-500 font-mono">
-                      模型: claude-3-5-sonnet-20241022
-                    </div>
+                <div className="grid md:grid-cols-2 gap-2">
+                  <div className="bg-slate-800/50 rounded p-3">
+                    <div className="text-xs text-gray-400 mb-1">Anthropic Claude</div>
+                    <div className="text-xs text-gray-500 font-mono">claude-3-5-sonnet-20241022</div>
                   </div>
-                  <div className="bg-slate-800/50 rounded p-4">
-                    <div className="text-sm text-gray-400 mb-2">OpenAI GPT-4</div>
-                    <div className="text-xs text-gray-500 font-mono">
-                      模型: gpt-4-turbo
-                    </div>
+                  <div className="bg-slate-800/50 rounded p-3">
+                    <div className="text-xs text-gray-400 mb-1">OpenAI GPT-4</div>
+                    <div className="text-xs text-gray-500 font-mono">gpt-4-turbo</div>
+                  </div>
+                  <div className="bg-slate-800/50 rounded p-3">
+                    <div className="text-xs text-gray-400 mb-1">DeepSeek</div>
+                    <div className="text-xs text-gray-500 font-mono">deepseek-chat</div>
+                  </div>
+                  <div className="bg-slate-800/50 rounded p-3">
+                    <div className="text-xs text-gray-400 mb-1">智谱 GLM</div>
+                    <div className="text-xs text-gray-500 font-mono">glm-4-flash / glm-5</div>
                   </div>
                 </div>
               </div>
@@ -351,7 +431,7 @@ export default function SettingsPage() {
             <h3 className="text-lg font-semibold text-blue-400 mb-3">
               💡 如何获取API密钥
             </h3>
-            <div className="space-y-3 text-sm text-gray-300">
+            <div className="grid md:grid-cols-2 gap-3 text-sm text-gray-300">
               <div>
                 <strong className="text-white">Anthropic Claude:</strong>
                 <a
@@ -360,7 +440,7 @@ export default function SettingsPage() {
                   rel="noopener noreferrer"
                   className="text-cyan-400 hover:underline ml-2"
                 >
-                  前往控制台
+                  控制台
                 </a>
               </div>
               <div>
@@ -371,12 +451,56 @@ export default function SettingsPage() {
                   rel="noopener noreferrer"
                   className="text-cyan-400 hover:underline ml-2"
                 >
-                  前往API密钥页面
+                  API密钥
                 </a>
               </div>
               <div>
+                <strong className="text-white">DeepSeek:</strong>
+                <a
+                  href="https://platform.deepseek.com/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-cyan-400 hover:underline ml-2"
+                >
+                  控制台
+                </a>
+              </div>
+              <div>
+                <strong className="text-white">智谱 GLM:</strong>
+                <a
+                  href="https://open.bigmodel.cn/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-cyan-400 hover:underline ml-2"
+                >
+                  开放平台
+                </a>
+              </div>
+              <div>
+                <strong className="text-white">Moonshot:</strong>
+                <a
+                  href="https://platform.moonshot.cn/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-cyan-400 hover:underline ml-2"
+                >
+                  控制台
+                </a>
+              </div>
+              <div>
+                <strong className="text-white">通义千问:</strong>
+                <a
+                  href="https://dashscope.console.aliyun.com/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-cyan-400 hover:underline ml-2"
+                >
+                  控制台
+                </a>
+              </div>
+              <div className="md:col-span-2">
                 <strong className="text-white">Ollama:</strong>
-                <span className="ml-2">安装Ollama后无需API密钥，自动使用本地模型</span>
+                <span className="ml-2">本地运行，无需API密钥</span>
               </div>
             </div>
           </div>
@@ -414,6 +538,14 @@ function getModelPlaceholder(provider: LLMSettings['provider']): string {
       return 'claude-3-5-sonnet-20241022';
     case 'openai':
       return 'gpt-4-turbo';
+    case 'deepseek':
+      return 'deepseek-chat';
+    case 'glm':
+      return 'glm-4-flash';
+    case 'moonshot':
+      return 'moonshot-v1-8k';
+    case 'qwen':
+      return 'qwen-turbo';
     case 'ollama':
       return 'llama2';
     case 'custom':
@@ -429,6 +561,14 @@ function getModelHint(provider: LLMSettings['provider']): string {
       return '推荐使用 claude-3-5-sonnet-20241022 以获得最佳效果';
     case 'openai':
       return '推荐使用 gpt-4-turbo 或 gpt-4';
+    case 'deepseek':
+      return '推荐使用 deepseek-chat 或 deepseek-coder';
+    case 'glm':
+      return '推荐使用 glm-4-flash、glm-4 或 glm-5';
+    case 'moonshot':
+      return '推荐使用 moonshot-v1-8k 或 moonshot-v1-32k';
+    case 'qwen':
+      return '推荐使用 qwen-turbo 或 qwen-plus';
     case 'ollama':
       return '输入已安装的Ollama模型名称，如 llama2, mistral 等';
     case 'custom':

@@ -4,7 +4,9 @@ echo "============================================================"
 echo "🚀 启动 Chaofeng"
 echo "============================================================"
 
-cd ./chaofeng
+# 获取脚本所在目录
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$SCRIPT_DIR"
 
 echo "清理残留进程..."
 PIDS=$(lsof -tiTCP:3000 -sTCP:LISTEN 2>/dev/null; lsof -tiTCP:3001 -sTCP:LISTEN 2>/dev/null)
@@ -18,15 +20,15 @@ mkdir -p data
 
 # 启动后端
 cd packages/backend
-PORT=3001 npm run dev &
+PORT=3001 pnpm dev &
 BACKEND_PID=$!
 
 echo "等待后端启动..."
 sleep 5
 
-# 启动前端  
+# 启动前端
 cd ../frontend
-PORT=3000 npm run dev &
+PORT=3000 pnpm dev &
 FRONTEND_PID=$!
 
 echo ""

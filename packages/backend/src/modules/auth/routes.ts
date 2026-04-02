@@ -2,6 +2,7 @@ import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { prisma } from '@/utils/db';
 import { encrypt } from '@/utils/encryption';
 import { generateToken, authenticate } from '@/utils/jwt';
+import { generateId } from '@/utils/id';
 import {
   type RegisterInput,
   type LoginInput,
@@ -33,8 +34,10 @@ export async function authRoutes(fastify: FastifyInstance) {
       // 创建新用户
       user = await prisma.user.create({
         data: {
+          id: generateId(),
           email,
           name,
+          updatedAt: new Date(),
         },
         select: {
           id: true,
@@ -97,8 +100,10 @@ export async function authRoutes(fastify: FastifyInstance) {
       // 自动创建用户（使用邮箱作为默认名称）
       user = await prisma.user.create({
         data: {
+          id: generateId(),
           email,
           name: email.split('@')[0], // 使用邮箱前缀作为默认名称
+          updatedAt: new Date(),
         },
         select: {
           id: true,

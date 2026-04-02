@@ -128,9 +128,9 @@ export const checkOwnership = (resourceType: 'ai-presentation' | 'ai-slide') => 
       } else if (resourceType === 'ai-slide') {
         const slide = await prisma.aISlide.findUnique({
           where: { id: resourceId },
-          include: { presentation: { select: { userId: true } } },
+          include: { AIPresentation: { select: { userId: true } } },
         });
-        isOwner = slide?.presentation.userId === userId;
+        isOwner = slide?.AIPresentation.userId === userId;
       }
 
       if (!isOwner) {

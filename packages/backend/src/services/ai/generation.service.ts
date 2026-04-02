@@ -545,8 +545,8 @@ ${style.effects ? `- 特效：${JSON.stringify(style.effects)}` : ''}
    * 解析生成响应 - 支持XML格式、分隔符格式和JSON格式
    */
   private parseResponse(content: string): any[] {
-    // 首先尝试解析XML格式
-    if (content.includes('<slide>')) {
+    // 首先尝试解析XML格式 (忽略大小写)
+    if (content.toLowerCase().includes('<slide')) {
       return this.parseXmlFormat(content);
     }
 
@@ -593,8 +593,8 @@ ${style.effects ? `- 特效：${JSON.stringify(style.effects)}` : ''}
   private parseXmlFormat(content: string): any[] {
     const slides: any[] = [];
 
-    // 使用正则提取所有 <slide> 块
-    const slideRegex = /<slide>([\s\S]*?)<\/slide>/g;
+    // 使用正则提取所有 <slide> 块 (忽略大小写，允许属性)
+    const slideRegex = /<slide[^>]*>([\s\S]*?)<\/slide>/gi;
     let match;
 
     while ((match = slideRegex.exec(content)) !== null) {
@@ -607,25 +607,26 @@ ${style.effects ? `- 特效：${JSON.stringify(style.effects)}` : ''}
       };
 
       // 提取标题
-      const titleMatch = slideContent.match(/<title>([\s\S]*?)<\/title>/);
+      const titleMatch = slideContent.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
       if (titleMatch) {
         slide.title = titleMatch[1].trim();
       }
 
       // 提取HTML
-      const htmlMatch = slideContent.match(/<html>([\s\S]*?)<\/html>/);
+      const htmlMatch = slideContent.match(/<html[^>]*>([\s\S]*?)<\/html>/i);
       if (htmlMatch) {
-        slide.html = htmlMatch[1].trim();
+        // 清理可能的 Markdown 代码块包裹
+        slide.html = htmlMatch[1].trim().replace(/^```html\s*\n/i, '').replace(/\n```$/i, '').trim();
       }
 
       // 提取CSS
-      const cssMatch = slideContent.match(/<css>([\s\S]*?)<\/css>/);
+      const cssMatch = slideContent.match(/<css[^>]*>([\s\S]*?)<\/css>/i);
       if (cssMatch) {
-        slide.css = cssMatch[1].trim();
+        slide.css = cssMatch[1].trim().replace(/^```css\s*\n/i, '').replace(/\n```$/i, '').trim();
       }
 
       // 提取annotations
-      const annotationsMatch = slideContent.match(/<annotations>([\s\S]*?)<\/annotations>/);
+      const annotationsMatch = slideContent.match(/<annotations[^>]*>([\s\S]*?)<\/annotations>/i);
       if (annotationsMatch) {
         slide.annotations = this.parseXmlAnnotations(annotationsMatch[1]);
       }
@@ -636,6 +637,7 @@ ${style.effects ? `- 特效：${JSON.stringify(style.effects)}` : ''}
     }
 
     if (slides.length === 0) {
+      console.error('LLM 响应包含 <slide> 但未解析出任何有效幻灯片:', content.substring(0, 1000));
       throw new Error('未能从响应中解析出任何幻灯片');
     }
 

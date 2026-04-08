@@ -278,7 +278,7 @@ export function PreviewView() {
               <button
                 key={slide.id}
                 onClick={() => setCurrentSlideIndex(index)}
-                className={`flex-shrink-0 w-24 aspect-video rounded overflow-hidden border-2 transition-all ${
+                className={`flex-shrink-0 w-24 aspect-video rounded overflow-hidden border-2 transition-all relative ${
                   index === currentSlideIndex
                     ? 'border-cyan-500 scale-105'
                     : 'border-transparent hover:border-gray-600'
@@ -286,7 +286,8 @@ export function PreviewView() {
               >
                 <iframe
                   srcDoc={buildSlideHtml(slide.html, slide.css)}
-                  className="w-full h-full scale-[0.25] origin-top-left"
+                  className="absolute top-0 left-0 border-0 pointer-events-none"
+                  style={{ width: '400%', height: '400%', transform: 'scale(0.25)', transformOrigin: 'top left' }}
                   title={slide.title}
                   sandbox="allow-scripts"
                 />

@@ -140,7 +140,8 @@ export function PresentationsView() {
                   {presentation.slides[0] ? (
                     <iframe
                       srcDoc={buildSlideHtml(presentation.slides[0].html, presentation.slides[0].css)}
-                      className="w-full h-full scale-50 origin-top-left"
+                      className="absolute top-0 left-0 border-0 pointer-events-none"
+                      style={{ width: '200%', height: '200%', transform: 'scale(0.5)', transformOrigin: 'top left' }}
                       title={presentation.slides[0].title}
                       sandbox="allow-scripts"
                     />

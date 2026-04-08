@@ -257,6 +257,7 @@ export function EditorView() {
       const newSlide = await aiPresentationAPI.createSlide(presentation.id, {
         html: '<div style="width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;"><h1 style="font-size:48px;font-weight:700;color:#333;">新页面</h1></div>',
         css: '',
+        title: `第 ${presentation.slides.length + 1} 页`,
         order: presentation.slides.length,
       });
 

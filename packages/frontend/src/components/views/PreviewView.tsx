@@ -19,6 +19,7 @@ import {
   Download,
   Loader2,
 } from 'lucide-react';
+import { buildSlideHtml } from '@/lib/slide-renderer';
 
 export function PreviewView() {
   const { currentPresentationId, goToPresentations, goToEditor } = useAppStore();
@@ -115,9 +116,17 @@ export function PreviewView() {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${presentation.title}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;600;700;900&family=Inter:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    html, body { width: 100%; height: 100%; overflow: hidden; }
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      font-family: 'Inter', 'Noto Sans SC', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
     .slide {
       width: 100%;
       height: 100vh;
@@ -242,20 +251,10 @@ export function PreviewView() {
           <div className="w-full max-w-5xl aspect-video bg-white rounded-lg overflow-hidden shadow-2xl">
             {currentSlide && (
               <iframe
-                srcDoc={`
-                  <!DOCTYPE html>
-                  <html>
-                    <head>
-                      <style>${currentSlide.css}</style>
-                    </head>
-                    <body>
-                      ${currentSlide.html}
-                    </body>
-                  </html>
-                `}
+                srcDoc={buildSlideHtml(currentSlide.html, currentSlide.css)}
                 className="w-full h-full"
                 title={currentSlide.title}
-                sandbox=""
+                sandbox="allow-scripts"
               />
             )}
           </div>
@@ -286,20 +285,10 @@ export function PreviewView() {
                 }`}
               >
                 <iframe
-                  srcDoc={`
-                    <!DOCTYPE html>
-                    <html>
-                      <head>
-                        <style>${slide.css}</style>
-                      </head>
-                      <body>
-                        ${slide.html}
-                      </body>
-                    </html>
-                  `}
+                  srcDoc={buildSlideHtml(slide.html, slide.css)}
                   className="w-full h-full scale-[0.25] origin-top-left"
                   title={slide.title}
-                  sandbox=""
+                  sandbox="allow-scripts"
                 />
               </button>
             ))}

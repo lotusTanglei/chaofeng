@@ -24,6 +24,7 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react';
+import { buildSlideHtml } from '@/lib/slide-renderer';
 
 type EditorTab = 'html' | 'css' | 'js';
 
@@ -364,20 +365,10 @@ export function EditorView() {
           <div className="w-full max-w-4xl aspect-video bg-white rounded-lg overflow-hidden shadow-2xl">
             <iframe
               key={`${code.html}-${code.css}`}
-              srcDoc={`
-                <!DOCTYPE html>
-                <html>
-                  <head>
-                    <style>${code.css}</style>
-                  </head>
-                  <body>
-                    ${code.html}
-                  </body>
-                </html>
-              `}
+              srcDoc={buildSlideHtml(code.html, code.css)}
               className="w-full h-full"
               title="Preview"
-              sandbox=""
+              sandbox="allow-scripts"
             />
           </div>
         </div>

@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
+import { buildSlideHtml } from '@/lib/slide-renderer';
 
 export function PresentationsView() {
   const router = useRouter();
@@ -138,20 +139,10 @@ export function PresentationsView() {
                 >
                   {presentation.slides[0] ? (
                     <iframe
-                      srcDoc={`
-                        <!DOCTYPE html>
-                        <html>
-                          <head>
-                            <style>${presentation.slides[0].css}</style>
-                          </head>
-                          <body>
-                            ${presentation.slides[0].html}
-                          </body>
-                        </html>
-                      `}
+                      srcDoc={buildSlideHtml(presentation.slides[0].html, presentation.slides[0].css)}
                       className="w-full h-full scale-50 origin-top-left"
                       title={presentation.slides[0].title}
-                      sandbox=""
+                      sandbox="allow-scripts"
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center">

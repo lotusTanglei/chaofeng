@@ -36,11 +36,18 @@ export async function aiGenerationRoutes(fastify: FastifyInstance) {
         });
       }
 
-      // 生成演示文稿
-      const result = await generationService.generatePresentation({
+      // 生成演示文稿大纲
+      const outline = await generationService.generateOutline(
+        body,
+        userId,
+        body.llmConfigId
+      );
+
+      // 根据大纲生成演示文稿
+      const result = await generationService.generatePresentationFromOutline({
         ...body,
         userId,
-      });
+      }, outline);
 
       if (!result.success) {
         return reply.status(500).send({
@@ -231,9 +238,42 @@ export async function aiGenerationRoutes(fastify: FastifyInstance) {
     }
   });
 
-  // 批量生成（创建完整演示文稿）- 异步任务轮询模式
+  // 生成演示文稿大纲 (第一阶段)
   fastify.post<{
-    Body: GenerateRequest & { title: string; description?: string };
+    Body: GenerateRequest;
+  }>('/ai/generate-outline', {
+    preHandler: authenticate,
+  }, async (request, reply) => {
+    try {
+      const body = request.body;
+      const userId = (request as any).user?.id;
+
+      if (!userId) {
+        return reply.status(401).send({ error: '未登录' });
+      }
+
+      if (!body.prompt || !body.styleId || !body.slideCount) {
+        return reply.status(400).send({
+          error: '缺少必要参数',
+          required: ['prompt', 'styleId', 'slideCount'],
+        });
+      }
+
+      const outline = await generationService.generateOutline(body, userId, body.llmConfigId);
+      
+      return reply.send({ success: true, outline });
+    } catch (error) {
+      fastify.log.error({ err: error }, '生成演示文稿大纲失败');
+      return reply.status(500).send({
+        error: '生成大纲失败',
+        message: error instanceof Error ? error.message : '未知错误',
+      });
+    }
+  });
+
+  // 批量生成（创建完整演示文稿）- 异步任务轮询模式 (第二阶段)
+  fastify.post<{
+    Body: GenerateRequest & { title: string; description?: string; outline: Array<{ title: string; description: string }> };
   }>('/ai/generate-presentation', {
     preHandler: authenticate,
   }, async (request, reply) => {
@@ -245,10 +285,10 @@ export async function aiGenerationRoutes(fastify: FastifyInstance) {
         return reply.status(401).send({ error: '未登录' });
       }
 
-      if (!body.title || !body.prompt || !body.styleId || !body.slideCount) {
+      if (!body.title || !body.prompt || !body.styleId || !body.slideCount || !body.outline || !Array.isArray(body.outline)) {
         return reply.status(400).send({
           error: '缺少必要参数',
-          required: ['title', 'prompt', 'styleId', 'slideCount'],
+          required: ['title', 'prompt', 'styleId', 'slideCount', 'outline'],
         });
       }
 
@@ -260,9 +300,13 @@ export async function aiGenerationRoutes(fastify: FastifyInstance) {
         try {
           taskService.updateTask(taskId, { status: 'processing' });
           
-          const result = await generationService.generatePresentation({
+          const result = await generationService.generatePresentationFromOutline({
             ...body,
             userId,
+          }, body.outline, (current, total, currentTitle) => {
+            taskService.updateTask(taskId, {
+              progress: { current, total, currentTitle },
+            });
           });
 
           if (!result.success) {
@@ -289,14 +333,14 @@ export async function aiGenerationRoutes(fastify: FastifyInstance) {
               }),
               updatedAt: new Date(),
               AISlide: {
-                create: result.slides.map((slide, index) => ({
+                create: result.slides.map((slide: any, index: number) => ({
                   id: generateId(),
                   order: index,
-                  html: slide.html,
-                  css: slide.css,
-                  js: slide.js,
-                  title: slide.title,
-                  description: slide.description,
+                  html: slide.html || '',
+                  css: slide.css || '',
+                  js: slide.js || '',
+                  title: slide.title || '',
+                  description: slide.description || '',
                   annotations: JSON.stringify(slide.annotations || []),
                   updatedAt: new Date(),
                 })),
@@ -311,7 +355,7 @@ export async function aiGenerationRoutes(fastify: FastifyInstance) {
           const parsedPresentation = {
             ...presentation,
             metadata: presentation.metadata ? JSON.parse(presentation.metadata) : undefined,
-            AISlide: presentation.AISlide.map(slide => ({
+            AISlide: presentation.AISlide.map((slide: any) => ({
               ...slide,
               annotations: JSON.parse(slide.annotations),
             })),

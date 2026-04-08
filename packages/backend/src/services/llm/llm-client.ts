@@ -6,6 +6,9 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 import OpenAI from 'openai';
+import { ChatOpenAI } from '@langchain/openai';
+import { ChatAnthropic } from '@langchain/anthropic';
+import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import type {
   ILLMClient,
   LLMConfig,
@@ -42,7 +45,7 @@ class AnthropicClient implements ILLMClient {
         content: m.content,
       })),
       temperature: this.config.temperature ?? 0.7,
-      max_tokens: this.config.maxTokens ?? 4096,
+      max_tokens: this.config.maxTokens ?? 16384,
       ...options,
     });
 
@@ -74,7 +77,7 @@ class AnthropicClient implements ILLMClient {
         content: m.content,
       })),
       temperature: this.config.temperature ?? 0.7,
-      max_tokens: this.config.maxTokens ?? 4096,
+      max_tokens: this.config.maxTokens ?? 16384,
       ...options,
     });
 
@@ -111,7 +114,7 @@ class OpenAIClient implements ILLMClient {
         content: m.content,
       })),
       temperature: this.config.temperature ?? 0.7,
-      max_tokens: this.config.maxTokens ?? 4096,
+      max_tokens: this.config.maxTokens ?? 16384,
       ...options,
     });
 
@@ -140,7 +143,7 @@ class OpenAIClient implements ILLMClient {
         content: m.content,
       })),
       temperature: this.config.temperature ?? 0.7,
-      max_tokens: this.config.maxTokens ?? 4096,
+      max_tokens: this.config.maxTokens ?? 16384,
       stream: true,
       ...options,
     }) as any;
@@ -160,12 +163,85 @@ class OpenAIClient implements ILLMClient {
  */
 export class LLMClientFactory {
   private static clients: Map<string, ILLMClient> = new Map();
+  private static lcModels: Map<string, BaseChatModel> = new Map();
+
+  /**
+   * 创建 LangChain 兼容的 Chat Model
+   */
+  static createLangChainModel(config: LLMConfig): BaseChatModel {
+    // 缓存 key 包含 provider、model、apiKey 前缀和 baseURL，确保不同用户配置不会复用
+    const keyPrefix = config.apiKey ? config.apiKey.substring(0, 8) : 'nokey';
+    const key = `${config.provider}-${config.model}-${keyPrefix}-${config.baseURL || ''}`;
+
+    if (this.lcModels.has(key)) {
+      return this.lcModels.get(key)!;
+    }
+
+    let model: BaseChatModel;
+
+    switch (config.provider) {
+      case 'anthropic':
+        model = new ChatAnthropic({
+          modelName: config.model,
+          anthropicApiKey: config.apiKey!,
+          anthropicApiUrl: config.baseURL,
+          temperature: config.temperature ?? 0.7,
+          maxTokens: config.maxTokens ?? 16384,
+          clientOptions: {
+            timeout: config.timeout || 300000,
+          },
+        });
+        break;
+
+      case 'openai':
+      case 'ollama':
+      case 'custom':
+      case 'deepseek':
+      case 'glm':
+      case 'moonshot':
+      case 'qwen':
+      case 'zhipu':
+        model = new ChatOpenAI({
+          modelName: config.model,
+          openAIApiKey: config.apiKey || 'sk-placeholder',
+          configuration: {
+            baseURL: config.baseURL,
+            apiKey: config.apiKey || 'sk-placeholder',
+          },
+          temperature: config.temperature ?? 0.7,
+          maxTokens: config.maxTokens ?? 16384,
+          timeout: config.timeout || 300000,
+          maxRetries: 2,
+        });
+        break;
+
+      default:
+        console.warn(`Unknown LLM provider: ${config.provider}, treating as OpenAI-compatible`);
+        model = new ChatOpenAI({
+          modelName: config.model,
+          openAIApiKey: config.apiKey || 'sk-placeholder',
+          configuration: {
+            baseURL: config.baseURL,
+            apiKey: config.apiKey || 'sk-placeholder',
+          },
+          temperature: config.temperature ?? 0.7,
+          maxTokens: config.maxTokens ?? 16384,
+          timeout: config.timeout || 300000,
+          maxRetries: 2,
+        });
+        break;
+    }
+
+    this.lcModels.set(key, model);
+    return model;
+  }
 
   /**
    * 创建LLM客户端
    */
   static create(config: LLMConfig): ILLMClient {
-    const key = `${config.provider}-${config.model}`;
+    const keyPrefix = config.apiKey ? config.apiKey.substring(0, 8) : 'nokey';
+    const key = `${config.provider}-${config.model}-${keyPrefix}-${config.baseURL || ''}`;
 
     // 复用已创建的客户端
     if (this.clients.has(key)) {
@@ -216,7 +292,7 @@ export class LLMClientFactory {
           apiKey: env.ANTHROPIC_API_KEY || '',
           model: env.ANTHROPIC_MODEL || 'claude-3-5-sonnet-20241022',
           temperature: 0.7,
-          maxTokens: 4096,
+          maxTokens: 16384,
         };
 
       case 'openai':
@@ -226,7 +302,7 @@ export class LLMClientFactory {
           baseURL: env.OPENAI_BASE_URL,
           model: env.OPENAI_MODEL || 'gpt-4-turbo',
           temperature: 0.7,
-          maxTokens: 4096,
+          maxTokens: 16384,
         };
 
       case 'ollama':
@@ -235,7 +311,7 @@ export class LLMClientFactory {
           baseURL: env.OLLAMA_BASE_URL || 'http://localhost:11434',
           model: env.OLLAMA_MODEL || 'llama2',
           temperature: 0.7,
-          maxTokens: 4096,
+          maxTokens: 16384,
         };
 
       case 'custom':
@@ -245,7 +321,7 @@ export class LLMClientFactory {
           apiKey: env.CUSTOM_LLM_API_KEY,
           model: env.CUSTOM_LLM_MODEL || 'default',
           temperature: 0.7,
-          maxTokens: 4096,
+          maxTokens: 16384,
         };
 
       case 'zhipu':
@@ -256,7 +332,7 @@ export class LLMClientFactory {
           baseURL: env.ZHIPU_BASE_URL || 'https://open.bigmodel.cn/api/paas/v4/',
           model: env.ZHIPU_MODEL || 'glm-4-flash',
           temperature: 0.7,
-          maxTokens: 4096,
+          maxTokens: 16384,
         };
 
       default:
@@ -313,7 +389,7 @@ export function getLLMClient(config: {
     baseURL: config.baseURL,
     model: config.model || 'default',
     temperature: 0.7,
-    maxTokens: 4096,
+    maxTokens: 16384,
   };
 
   return LLMClientFactory.create(llmConfig);

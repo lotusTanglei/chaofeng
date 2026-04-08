@@ -25,11 +25,14 @@ import { DescriptionStep } from '../wizard/DescriptionStep';
 import { ParamsStep } from '../wizard/ParamsStep';
 import { ModelStep } from '../wizard/ModelStep';
 
+import { OutlineStep } from '../wizard/OutlineStep';
+
 const steps: { id: WizardStep; label: string; icon: typeof Palette }[] = [
   { id: 'style', label: '选择风格', icon: Palette },
   { id: 'description', label: '描述需求', icon: FileText },
   { id: 'params', label: '设置参数', icon: Settings2 },
-  { id: 'model', label: '确认生成', icon: Cpu },
+  { id: 'model', label: '模型配置', icon: Cpu },
+  { id: 'outline', label: '确认生成', icon: Sparkles },
 ];
 
 export function WizardView() {
@@ -49,10 +52,11 @@ export function WizardView() {
 
   const { goToPresentations } = useAppStore();
 
-  // 加载设计风格
+  // 进入向导时重置状态，确保每次新建都是干净的
   useEffect(() => {
+    reset();
     loadDesignStyles();
-  }, [loadDesignStyles]);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 步骤验证
   const canProceed = () => {
@@ -64,6 +68,8 @@ export function WizardView() {
       case 'params':
         return formData.slideCount > 0;
       case 'model':
+        return formData.llmConfigId !== null;
+      case 'outline':
         return true;
       default:
         return false;
@@ -84,6 +90,8 @@ export function WizardView() {
         return <ParamsStep />;
       case 'model':
         return <ModelStep />;
+      case 'outline':
+        return <OutlineStep />;
       default:
         return null;
     }
@@ -202,7 +210,7 @@ export function WizardView() {
         </Button>
 
         <div className="flex items-center gap-3">
-          {currentStep === 'model' ? (
+          {currentStep === 'outline' ? (
             <Button
               onClick={generate}
               disabled={!canProceed() || isGenerating}
@@ -216,7 +224,25 @@ export function WizardView() {
               ) : (
                 <>
                   <Sparkles className="w-4 h-4 mr-2" />
-                  开始生成
+                  开始生成幻灯片
+                </>
+              )}
+            </Button>
+          ) : currentStep === 'model' ? (
+            <Button
+              onClick={useWizardStore.getState().generateOutlineAndNext}
+              disabled={!canProceed() || isGenerating}
+              className="bg-cyan-500 hover:bg-cyan-600 min-w-[120px]"
+            >
+              {isGenerating ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  生成大纲中...
+                </>
+              ) : (
+                <>
+                  <FileText className="w-4 h-4 mr-2" />
+                  生成大纲
                 </>
               )}
             </Button>

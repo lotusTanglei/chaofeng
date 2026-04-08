@@ -5,6 +5,7 @@ export type TaskStatus = 'pending' | 'processing' | 'completed' | 'failed';
 export interface AITask {
   id: string;
   status: TaskStatus;
+  progress?: { current: number; total: number; currentTitle?: string };
   result?: any;
   error?: string;
   createdAt: Date;

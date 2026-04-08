@@ -5,7 +5,7 @@
  */
 
 import { PrismaClient } from '@prisma/client';
-import type { LLMMessage } from '@/types/llm';
+import { LLMClientFactory } from '../llm/llm-client';
 import { getLLMClient } from '../llm/llm-client';
 import type {
   GenerateRequest,
@@ -13,6 +13,8 @@ import type {
   DesignStyle,
 } from '@/types/ai-presentation';
 import { decrypt } from '@/utils/encryption';
+import { z } from 'zod';
+import { StructuredOutputParser } from '@langchain/core/output_parsers';
 
 const prisma = new PrismaClient();
 
@@ -28,101 +30,208 @@ export class GenerationService {
       });
 
       if (config) {
-        return {
-          apiKey: decrypt(config.apiKey),
-          provider: config.provider as any,
-          baseURL: config.baseURL || undefined,
-          model: config.model,
-        };
-      }
-    }
-
-    // 否则获取用户的默认配置
-    const defaultConfig = await prisma.lLMConfig.findFirst({
-      where: { userId, isDefault: true },
-    });
-
-    if (defaultConfig) {
       return {
-        apiKey: decrypt(defaultConfig.apiKey),
-        provider: defaultConfig.provider as any,
-        baseURL: defaultConfig.baseURL || undefined,
-        model: defaultConfig.model,
+        apiKey: decrypt(config.apiKey),
+        provider: config.provider as any,
+        baseURL: config.baseURL || undefined,
+        model: config.model || 'default',
       };
     }
+  }
 
-    // 如果没有任何配置，检查User表的旧配置（向后兼容）
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: {
-        apiKey: true,
-        apiProvider: true,
-        apiUrl: true,
-        apiModel: true,
-      },
-    });
+  // 否则获取用户的默认配置
+  const defaultConfig = await prisma.lLMConfig.findFirst({
+    where: { userId, isDefault: true },
+  });
 
-    if (user?.apiKey) {
-      return {
-        apiKey: decrypt(user.apiKey),
-        provider: user.apiProvider as any,
-        baseURL: user.apiUrl || undefined,
-        model: user.apiModel || undefined,
-      };
-    }
-
-    // 如果用户没有配置API密钥，使用环境变量中的默认配置
+  if (defaultConfig) {
     return {
-      apiKey: process.env.ANTHROPIC_API_KEY || process.env.OPENAI_API_KEY || '',
-      provider: (process.env.DEFAULT_LLM_PROVIDER as any) || 'anthropic',
-      baseURL: undefined,
-      model: process.env.ANTHROPIC_MODEL || process.env.OPENAI_MODEL,
+      apiKey: decrypt(defaultConfig.apiKey),
+      provider: defaultConfig.provider as any,
+      baseURL: defaultConfig.baseURL || undefined,
+      model: defaultConfig.model || 'default',
     };
   }
 
+  // 如果没有任何配置，检查User表的旧配置（向后兼容）
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      apiKey: true,
+      apiProvider: true,
+      apiUrl: true,
+      apiModel: true,
+    },
+  });
+
+  if (user?.apiKey) {
+    return {
+      apiKey: decrypt(user.apiKey),
+      provider: user.apiProvider as any,
+      baseURL: user.apiUrl || undefined,
+      model: user.apiModel || 'default',
+    };
+  }
+
+  // 如果用户没有配置API密钥，使用环境变量中的默认配置
+  return {
+    apiKey: process.env.ANTHROPIC_API_KEY || process.env.OPENAI_API_KEY || '',
+    provider: (process.env.DEFAULT_LLM_PROVIDER as any) || 'anthropic',
+    baseURL: undefined,
+    model: process.env.ANTHROPIC_MODEL || process.env.OPENAI_MODEL || 'default',
+  };
+}
+
   /**
-   * 生成演示文稿（逐页生成模式，避免超时和页数不准问题）
+   * 生成大纲（每页的标题和内容概要） - 使用 LangChain
    */
-  async generatePresentation(request: GenerateRequest & { userId: string }): Promise<GenerateResponse> {
+  async generateOutline(
+    request: GenerateRequest,
+    userId: string,
+    llmConfigId?: string
+  ): Promise<Array<{ title: string; description: string }>> {
+    const style = await this.getDesignStyle(request.styleId);
+    if (!style) {
+      throw new Error('设计风格不存在');
+    }
+
+    const userConfig = await this.getUserLLMConfig(userId, llmConfigId);
+
+    if (!userConfig.apiKey) {
+      throw new Error('未配置 LLM API 密钥。请在设置中配置 API Key，或在 .env 中设置 ANTHROPIC_API_KEY / OPENAI_API_KEY。');
+    }
+
+    const model = LLMClientFactory.createLangChainModel(userConfig);
+
+    const parser = StructuredOutputParser.fromZodSchema(
+      z.array(
+        z.object({
+          title: z.string().describe('幻灯片标题（简洁有力，3-10字，像广告语一样抓人）'),
+          description: z.string().describe('本页要展示的核心内容概要（2-3句话描述具体要点和视觉呈现建议）'),
+        })
+      )
+    );
+
+    const formatInstructions = parser.getFormatInstructions();
+
+    const systemPromptText = `你是一个顶级的演讲内容策划师，擅长将原始素材重新组织成有说服力的叙事结构。
+
+## 你的工作方式
+1. **理解意图** — 用户给你的可能是一堆零散的要点、一段描述、或一个主题。你需要理解他真正想传达什么。
+2. **提炼核心** — 从素材中提取最有价值的信息，去掉冗余，找到核心叙事线。
+3. **构建叙事弧** — 不是简单地把内容平分到每一页，而是构建一个有起承转合的故事：
+   - 开场要有冲击力（提出问题、展示愿景、或抛出惊人数据）
+   - 中间层层递进（每页之间有逻辑递进关系，不是并列罗列）
+   - 结尾要有力量（总结升华、行动号召、或展望未来）
+4. **每页一个焦点** — 每页只传达一个核心信息，标题就是这个信息的精华。
+
+## 绝对不要这样做
+- ❌ 把用户输入的内容按段落平均分配到每一页
+- ❌ 第一页永远是"概述/介绍"，最后一页永远是"总结/谢谢"
+- ❌ 标题用"第一部分"、"第二部分"这种无意义的编号
+- ❌ 每页的 description 只是复制用户原文
+
+## 好的大纲长什么样
+标题应该像杂志封面标题一样吸引人，比如：
+- "3个月，从0到100万" 而不是 "业绩增长情况"
+- "我们踩过的5个坑" 而不是 "问题与挑战"
+- "下一步：征服海外市场" 而不是 "未来规划"
+
+## 内容真实性（最高优先级）
+- **只使用用户提供的信息** — description 中的内容必须来自用户输入，不要编造任何数据、数字、百分比、具体事实
+- **标题可以提炼升华** — 标题是对用户内容的创意提炼，但不能歪曲原意或添加用户没提到的信息
+- **如果用户内容不够填满所有页** — 宁可减少每页的信息密度（一页只放一个要点），也不要凭空编造内容来凑页数
+
+description 应该包含：这一页要展示什么具体内容 + 建议用什么方式呈现（数据图表、对比、时间线、关键词云等）。
+
+${formatInstructions}`;
+
+    const userPromptText = `请为以下内容规划 ${request.slideCount} 页演示文稿的大纲。
+
+**用户输入的内容/主题**：
+${request.prompt}
+
+**设计风格**：${style.name}
+**演示类型**：${request.context?.presentationType || '通用'}
+**目标受众**：${request.context?.targetAudience || '通用'}
+**演讲时长**：${request.context?.duration || 15}分钟
+
+请深入理解用户想表达的内容，重新组织成 ${request.slideCount} 页有叙事弧线的大纲。不要简单地把内容平分，要像演讲教练一样重新编排。`;
+
+    // 直接构建消息，避免 ChatPromptTemplate 的花括号解析问题
+    const { HumanMessage, SystemMessage } = await import('@langchain/core/messages');
+    const response = await model.invoke([
+      new SystemMessage(systemPromptText),
+      new HumanMessage(userPromptText),
+    ]);
+
+    const responseText = (response.content as string || '').trim();
+    if (!responseText) {
+      throw new Error('LLM 返回了空响应。请检查 API Key 是否有效、模型是否可用、账户余额是否充足。');
+    }
+
+    let outline: Array<{ title: string; description: string }>;
     try {
-      // 1. 获取设计风格
+      outline = await parser.parse(responseText);
+    } catch (parseError: any) {
+      // 尝试宽松解析：直接从文本中提取 JSON 数组
+      console.warn('[大纲生成] 严格解析失败，尝试宽松解析:', parseError.message?.substring(0, 100));
+      const jsonMatch = responseText.match(/```json\s*([\s\S]*?)\s*```/) || responseText.match(/(\[[\s\S]*\])/);
+      if (jsonMatch) {
+        try {
+          outline = JSON.parse(jsonMatch[1]);
+        } catch {
+          throw new Error(`大纲解析失败。LLM 返回内容格式异常，请重试。`);
+        }
+      } else {
+        throw new Error(`大纲解析失败。LLM 返回内容格式异常，请重试。`);
+      }
+    }
+
+    if (outline.length < request.slideCount) {
+      console.warn(`大纲只有 ${outline.length} 页，期望 ${request.slideCount} 页`);
+    }
+
+    return outline.slice(0, request.slideCount);
+  }
+
+  /**
+   * 基于已确认的大纲生成完整演示文稿
+   */
+  async generatePresentationFromOutline(
+    request: GenerateRequest & { userId: string },
+    outline: Array<{ title: string; description: string }>,
+    onProgress?: (current: number, total: number, currentTitle: string) => void
+  ): Promise<GenerateResponse> {
+    try {
       const style = await this.getDesignStyle(request.styleId);
       if (!style) {
-        return {
-          slides: [],
-          success: false,
-          message: '设计风格不存在',
-        };
+        return { slides: [], success: false, message: '设计风格不存在' };
       }
 
-      // 2. 获取用户的LLM配置
       const userConfig = await this.getUserLLMConfig(request.userId, request.llmConfigId);
-      const llmClient = getLLMClient({
-        provider: userConfig.provider,
-        apiKey: userConfig.apiKey,
-        baseURL: userConfig.baseURL,
-        model: userConfig.model,
-      });
 
-      console.log(`[逐页生成] 开始生成 ${request.slideCount} 页演示文稿...`);
+      if (!userConfig.apiKey) {
+        return { slides: [], success: false, message: '未配置 LLM API 密钥。请在设置中配置 API Key。' };
+      }
 
-      // 3. 第一步：生成大纲（每页的标题和内容概要）
-      const outline = await this.generateOutline(request, style, llmClient);
-      console.log(`[逐页生成] 大纲生成完成，共 ${outline.length} 页`);
+      const model = LLMClientFactory.createLangChainModel(userConfig);
 
-      // 4. 第二步：逐页生成详细内容
+      console.log(`[逐页生成] 开始基于大纲生成 ${outline.length} 页演示文稿...`);
+
       const slides: any[] = [];
       for (let i = 0; i < outline.length; i++) {
         console.log(`[逐页生成] 正在生成第 ${i + 1}/${outline.length} 页: ${outline[i].title}`);
+        onProgress?.(i + 1, outline.length, outline[i].title);
 
-        const slide = await this.generateSingleSlide(
+        const slide = await this.generateSingleSlideLC(
           request,
           style,
           outline[i],
           i,
           outline.length,
-          slides.slice(-2), // 传递最近 2 页作为上下文
-          llmClient
+          slides.slice(-2),
+          model
         );
 
         slides.push(slide);
@@ -131,10 +240,7 @@ export class GenerationService {
 
       console.log(`[逐页生成] 全部完成，共 ${slides.length} 页`);
 
-      return {
-        slides,
-        success: true,
-      };
+      return { slides, success: true };
     } catch (error) {
       console.error('生成演示文稿失败:', error);
       return {
@@ -146,105 +252,142 @@ export class GenerationService {
   }
 
   /**
-   * 生成大纲（每页的标题和内容概要）
+   * 生成单页幻灯片 (LangChain版本)
    */
-  private async generateOutline(
-    request: GenerateRequest,
-    style: DesignStyle,
-    llmClient: any
-  ): Promise<Array<{ title: string; description: string }>> {
-    const systemPrompt = `你是一个演示文稿内容规划专家。你的任务是根据用户需求，为 ${request.slideCount} 页演示文稿规划内容大纲。
-
-## 输出格式
-
-请严格按照以下 JSON 格式输出，不要添加任何其他内容：
-\`\`\`json
-[
-  {"title": "第1页标题", "description": "这一页要展示的核心内容，2-3句话描述"},
-  {"title": "第2页标题", "description": "这一页要展示的核心内容，2-3句话描述"},
-  ...
-]
-\`\`\`
-
-## 要求
-
-1. 恰好生成 ${request.slideCount} 个对象
-2. 每个标题简洁有力（5-15字）
-3. 描述要具体，包含这一页要展示的要点
-4. 内容要有逻辑性和连贯性`;
-
-    const userPrompt = `请为以下演示文稿规划 ${request.slideCount} 页内容大纲：
-
-**主题**：${request.prompt}
-**风格**：${style.name}
-
-${request.context ? `
-**演示类型**：${request.context.presentationType || '通用'}
-**目标受众**：${request.context.targetAudience || '通用'}
-**演讲时长**：${request.context.duration || 15} 分钟
-` : ''}
-
-请生成恰好 ${request.slideCount} 页的大纲。`;
-
-    const response = await llmClient.chat([
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: userPrompt },
-    ]);
-
-    // 解析 JSON 响应
-    const jsonMatch = response.content.match(/```json\s*([\s\S]*?)\s*```/) ||
-                      response.content.match(/\[\s*\{[\s\S]*\}\s*\]/);
-
-    if (!jsonMatch) {
-      console.error('大纲解析失败，原始响应:', response.content.substring(0, 500));
-      throw new Error('无法解析大纲，请重试');
-    }
-
-    const outline = JSON.parse(jsonMatch[1] || jsonMatch[0]);
-
-    // 确保数量正确
-    if (outline.length < request.slideCount) {
-      console.warn(`大纲只有 ${outline.length} 页，期望 ${request.slideCount} 页`);
-    }
-
-    return outline.slice(0, request.slideCount);
-  }
-
-  /**
-   * 生成单页幻灯片
-   */
-  private async generateSingleSlide(
+  private async generateSingleSlideLC(
     request: GenerateRequest,
     style: DesignStyle,
     outlineItem: { title: string; description: string },
     index: number,
     total: number,
     previousSlides: any[],
-    llmClient: any
+    model: any
   ): Promise<any> {
-    const systemPrompt = this.buildSingleSlideSystemPrompt(style);
-    const userPrompt = this.buildSingleSlideUserPrompt(
-      request,
-      outlineItem,
-      index,
-      total,
-      previousSlides
+    const parser = StructuredOutputParser.fromZodSchema(
+      z.object({
+        html: z.string().describe('当前页面的完整 HTML 代码，不要使用 markdown 代码块包裹'),
+        css: z.string().describe('配套的完整 CSS 代码，不要使用 markdown 代码块包裹'),
+        annotations: z.array(
+          z.object({
+            selector: z.string().describe('CSS选择器'),
+            description: z.string().describe('元素描述'),
+            editable: z.boolean().describe('是否允许编辑'),
+            type: z.string().describe('类型：text, image, color, size'),
+            currentValue: z.string().describe('当前值')
+          })
+        ).optional().describe('页面内可编辑元素的注释映射'),
+      })
     );
 
-    const response = await llmClient.chat([
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: userPrompt },
+    let previousContext = '';
+    if (previousSlides.length > 0) {
+      previousContext = `\n**之前生成的内容**（请保持风格和排版连贯）：\n` + 
+        previousSlides.map((s, i) => `- 第 ${index - previousSlides.length + i + 1} 页： ${s.title}`).join('\n');
+    }
+
+    const formatInstructions = parser.getFormatInstructions();
+
+    const systemPromptText = `你是一个顶级的网页视觉设计师。你的设计风格参考 Apple Keynote、Stripe、Linear 等顶级产品的发布页面 — 干净、现代、有呼吸感，用最少的元素传达最强的信息。
+
+# 当前设计风格：${style.name}
+${style.description}
+
+## 风格规则
+${style.rules}
+
+## 配色
+${JSON.stringify(style.colorPalette, null, 2)}
+
+## 字体
+${JSON.stringify(style.typography, null, 2)}
+
+## 间距
+${JSON.stringify(style.spacing, null, 2)}
+
+${style.effects ? `## 可选特效\n${JSON.stringify(style.effects, null, 2)}` : ''}
+
+## 设计核心原则（按优先级排序）
+
+### 1. 内容可读性 > 一切视觉效果
+- 文字必须清晰可读，与背景有足够对比度
+- 标题要大而醒目，正文要舒适易读
+- 不要让装饰元素干扰内容阅读
+
+### 2. 内容真实性
+- 页面上的所有文字、数据必须来自用户提供的内容
+- 绝对不要编造任何数字、百分比、指标
+- 内容不够就用大字体 + 留白，不要凑内容
+
+### 3. 少即是多
+- 每页最多 3-4 个视觉元素（标题、正文、一个装饰/图形）
+- 大量留白，让内容呼吸
+- 一个精致的渐变背景 > 十个粗糙的装饰元素
+- 不要堆砌效果，一页只用 1-2 个特效（比如一个渐变 + 一个微妙的动画）
+
+### 4. 排版即设计
+- 用字号对比创造层次（标题 48-80px，正文 18-24px）
+- 用字重对比创造节奏（900 超粗标题 vs 300 细体正文）
+- 用 letter-spacing 和 line-height 控制呼吸感
+
+### 5. 适度的动画
+- 入场动画：简单的 fadeIn + translateY，0.6-1s，ease-out
+- 不要用闪烁、故障、扫描线等容易显得廉价的效果
+- 动画是锦上添花，不是主角
+
+## 渲染环境（已预加载）
+- 字体：'Inter'（英文）和 'Noto Sans SC'（中文），支持 300/400/500/600/700/900 字重
+- CSS Reset 已应用，body 默认 font-family: 'Inter', 'Noto Sans SC', system-ui, sans-serif
+- 不需要写基础重置代码
+
+## 输出要求
+- HTML 是纯净片段，直接插入 <body> 即可显示
+- CSS 包含所有样式和 @keyframes
+- 页面填满 100vw × 100vh
+
+${formatInstructions}`;
+
+    const userPromptText = `生成演示文稿第 ${index + 1}/${total} 页。
+
+**标题**：${outlineItem.title}
+**内容（唯一的文字来源，不要添加任何这里没有的信息）**：
+${outlineItem.description}
+
+**页面角色**：${index === 0 ? '开场页 — 用大标题 + 简洁副标题抓住注意力，不需要太多内容。' : index === total - 1 ? '结尾页 — 简洁有力的收束，可以只有一句话。' : '内容页 — 清晰传达信息，保持视觉吸引力。'}
+${previousContext}
+
+做一个干净、现代、专业的页面。宁可简洁也不要花哨。`;
+
+    // 直接构建消息调用 model，绕过 ChatPromptTemplate 的模板变量解析
+    // 避免 JSON 中的 { } 被误认为模板变量
+    const { HumanMessage, SystemMessage } = await import('@langchain/core/messages');
+    const response = await model.invoke([
+      new SystemMessage(systemPromptText),
+      new HumanMessage(userPromptText),
     ]);
 
-    const slides = this.parseResponse(response.content);
+    let result: any;
+    try {
+      result = await parser.parse(response.content as string);
+    } catch (parseError: any) {
+      console.warn('[逐页生成] 严格解析失败，尝试宽松解析:', parseError.message?.substring(0, 200));
+      const text = response.content as string;
+      result = this.extractSlideFromRawResponse(text);
+      if (!result) {
+        throw parseError;
+      }
+    }
 
-    if (slides.length === 0) {
-      throw new Error(`第 ${index + 1} 页解析失败`);
+    // 规范化 annotations
+    if (result.annotations && Array.isArray(result.annotations)) {
+      result.annotations = result.annotations.map((a: any) => ({
+        ...a,
+        currentValue: Array.isArray(a.currentValue) ? a.currentValue.join(', ') : String(a.currentValue || ''),
+      }));
     }
 
     return {
-      ...slides[0],
-      title: outlineItem.title, // 使用大纲中的标题
+      ...result,
+      title: outlineItem.title,
     };
   }
 
@@ -252,7 +395,7 @@ ${request.context ? `
    * 构建单页幻灯片的系统 Prompt
    */
   private buildSingleSlideSystemPrompt(style: DesignStyle): string {
-    return `你是一个世界顶级的演示文稿设计师。你现在只需要生成**一页**幻灯片。
+    return `你是一个世界顶级的 Web 视觉设计大师，擅长用纯 HTML/CSS 创造令人惊叹的视觉体验。
 
 # 设计风格：${style.name}
 
@@ -264,14 +407,26 @@ ${style.rules}
 
 ## 视觉规范
 
-- 色彩方案：${JSON.stringify(style.colorPalette)}
-- 字体设置：${JSON.stringify(style.typography)}
-- 间距规范：${JSON.stringify(style.spacing)}
-${style.effects ? `- 特效：${JSON.stringify(style.effects)}` : ''}
+- 色彩方案：${JSON.stringify(style.colorPalette, null, 2)}
+- 字体设置：${JSON.stringify(style.typography, null, 2)}
+- 间距规范：${JSON.stringify(style.spacing, null, 2)}
+${style.effects ? `- 特效：${JSON.stringify(style.effects, null, 2)}` : ''}
 
-## 你的任务
+## CSS 武器库（大胆使用）
+- 布局: CSS Grid、Flexbox、position absolute/fixed、aspect-ratio
+- 背景: linear-gradient、radial-gradient、conic-gradient、多层渐变叠加
+- 裁切: clip-path、mask-image、shape-outside
+- 滤镜: backdrop-filter、filter、mix-blend-mode
+- 动画: @keyframes、transition、animation-delay 错开入场
+- 文字: background-clip: text、text-shadow 多层发光、letter-spacing
+- 装饰: ::before/::after 伪元素、SVG 内联、box-shadow 多层
 
-生成**恰好一页**幻灯片的 HTML/CSS 代码。
+## 创意原则
+- 每页都是独特的视觉作品，不要模板化
+- 用视觉讲故事，布局本身就是内容
+- 通过叠加、透明度、模糊创造空间深度
+- 用 CSS 动画让页面活起来
+- 大胆的排版，超大标题，文字作为视觉元素
 
 ## 返回格式（XML标签）
 
@@ -280,7 +435,7 @@ ${style.effects ? `- 特效：${JSON.stringify(style.effects)}` : ''}
     <!-- 完整的HTML代码 -->
   </html>
   <css>
-    /* 完整的CSS代码 */
+    /* 完整的CSS代码，包含 @keyframes */
   </css>
   <annotations>
     <annotation>
@@ -296,8 +451,9 @@ ${style.effects ? `- 特效：${JSON.stringify(style.effects)}` : ''}
 ## 重要提示
 
 - 只生成一个 <slide> 标签
-- HTML 代码应该是纯净的，直接插入即可显示
-- 确保设计精美、有创意
+- HTML 是纯净片段，直接插入 body 即可显示
+- CSS 包含所有样式和 @keyframes 动画
+- 页面填满 100vw × 100vh
 `;
   }
 
@@ -326,7 +482,7 @@ ${style.effects ? `- 特效：${JSON.stringify(style.effects)}` : ''}
       });
     }
 
-    prompt += `\n请生成恰好一个 <slide> 标签。设计要有创意，不要模板化。`;
+    prompt += `\n请生成恰好一个 <slide> 标签。创造一件视觉艺术品，大胆使用 CSS 动画、渐变、clip-path、伪元素装饰。`;
 
     return prompt;
   }
@@ -397,7 +553,7 @@ ${style.effects ? `- 特效：${JSON.stringify(style.effects)}` : ''}
    * 构建系统Prompt - 使用XML标签格式，避免JSON转义问题
    */
   private buildSystemPrompt(style: DesignStyle): string {
-    return `你是一个世界顶级的演示文稿设计师。你擅长将用户的想法转化为美观、专业的演示文稿。
+    return `你是一个世界顶级的 Web 视觉设计大师，擅长用纯 HTML/CSS 创造令人惊叹的视觉体验。你不是在做"幻灯片"，你是在创造一系列独立的视觉艺术品。
 
 # 设计风格：${style.name}
 
@@ -409,17 +565,27 @@ ${style.rules}
 
 ## 视觉规范
 
-- 色彩方案：${JSON.stringify(style.colorPalette)}
-- 字体设置：${JSON.stringify(style.typography)}
-- 间距规范：${JSON.stringify(style.spacing)}
-${style.effects ? `- 特效：${JSON.stringify(style.effects)}` : ''}
+- 色彩方案：${JSON.stringify(style.colorPalette, null, 2)}
+- 字体设置：${JSON.stringify(style.typography, null, 2)}
+- 间距规范：${JSON.stringify(style.spacing, null, 2)}
+${style.effects ? `- 特效：${JSON.stringify(style.effects, null, 2)}` : ''}
 
-## 你的工作
+## CSS 武器库（大胆使用）
+- 布局: CSS Grid、Flexbox、position absolute/fixed、aspect-ratio
+- 背景: linear-gradient、radial-gradient、conic-gradient、多层渐变叠加
+- 裁切: clip-path、mask-image、shape-outside
+- 滤镜: backdrop-filter、filter、mix-blend-mode
+- 动画: @keyframes、transition、animation-delay 错开入场
+- 文字: background-clip: text、text-shadow 多层发光、letter-spacing
+- 装饰: ::before/::after 伪元素、SVG 内联、box-shadow 多层
 
-1. 理解用户的需求和场景
-2. 根据设计风格生成完整的HTML/CSS代码
-3. 为每个页面添加详细的注释，标注可编辑元素
-4. 确保所有页面风格一致
+## 创意原则
+1. 每一页都是独特的视觉作品 — 不要重复相同的布局模式
+2. 用视觉讲故事 — 布局本身就是内容的一部分
+3. 层次感 — 通过叠加、透明度、模糊、阴影创造空间深度
+4. 动态感 — 用 CSS 动画让页面活起来
+5. 装饰性元素 — 用伪元素、SVG、渐变色块做装饰
+6. 大胆的排版 — 超大标题、混合字号、文字作为视觉元素
 
 ## 返回格式（使用XML标签，无需转义）
 
@@ -428,10 +594,10 @@ ${style.effects ? `- 特效：${JSON.stringify(style.effects)}` : ''}
 <slide>
   <title>页面标题</title>
   <html>
-    <!-- 完整的HTML代码，直接写，不需要转义 -->
+    <!-- 完整的HTML片段，直接插入body即可显示 -->
   </html>
   <css>
-    /* 完整的CSS代码，直接写，不需要转义 */
+    /* 完整的CSS代码，包含 @keyframes 动画定义 */
   </css>
   <annotations>
     <annotation>
@@ -441,24 +607,17 @@ ${style.effects ? `- 特效：${JSON.stringify(style.effects)}` : ''}
       <type>text|image|color|size</type>
       <currentValue>当前值</currentValue>
     </annotation>
-    <annotation>
-      <selector>另一个选择器</selector>
-      <description>描述</description>
-      <editable>true</editable>
-      <type>text</type>
-      <currentValue>值</currentValue>
-    </annotation>
   </annotations>
 </slide>
 
 ## 重要提示
 
 - 使用XML标签包裹内容，HTML和CSS代码直接写，不需要任何转义
-- HTML代码应该是纯净的，直接插入到div中即可显示
-- CSS代码应该包含所有必要的样式
-- 确保所有元素都有合适的class或id，便于后续编辑
+- HTML代码是纯净片段，直接插入body即可显示
+- CSS代码包含所有样式和 @keyframes 动画
+- 每页填满 100vw × 100vh
 - 每个幻灯片用一个 <slide> 标签包裹
-- **【非常重要】你必须生成用户指定数量的幻灯片，如果用户要求5页，就必须输出5个<slide>标签，不能多也不能少
+- **【非常重要】你必须生成用户指定数量的幻灯片
 `;
   }
 
@@ -585,6 +744,63 @@ ${style.effects ? `- 特效：${JSON.stringify(style.effects)}` : ''}
       console.error('无法解析LLM响应:', content.substring(0, 500));
       throw new Error('LLM返回的格式无法解析，请重试');
     }
+  }
+
+  /**
+   * 从 LLM 原始响应中提取 HTML/CSS（宽松解析）
+   * 当 JSON 解析失败时的 fallback，用正则直接提取内容
+   */
+  private extractSlideFromRawResponse(text: string): any | null {
+    // 策略1：尝试修复 JSON 后解析
+    const jsonMatch = text.match(/```json\s*([\s\S]*?)\s*```/) || text.match(/(\{[\s\S]*\})/);
+    if (jsonMatch) {
+      try {
+        const raw = JSON.parse(jsonMatch[1]);
+        return raw;
+      } catch {
+        // JSON 损坏，继续尝试其他策略
+      }
+    }
+
+    // 策略2：用正则从 JSON 结构中提取 html 和 css 字段
+    // "html": "..." 或 "html": '...' — 匹配到下一个顶级 key
+    let html = '';
+    let css = '';
+
+    const htmlMatch = text.match(/"html"\s*:\s*"([\s\S]*?)"\s*,\s*"css"/);
+    if (htmlMatch) {
+      html = htmlMatch[1]
+        .replace(/\\n/g, '\n')
+        .replace(/\\"/g, '"')
+        .replace(/\\\\/g, '\\');
+    }
+
+    const cssMatch = text.match(/"css"\s*:\s*"([\s\S]*?)"\s*,\s*"annotations"/) ||
+                     text.match(/"css"\s*:\s*"([\s\S]*?)"\s*\}/);
+    if (cssMatch) {
+      css = cssMatch[1]
+        .replace(/\\n/g, '\n')
+        .replace(/\\"/g, '"')
+        .replace(/\\\\/g, '\\');
+    }
+
+    // 策略3：如果 LLM 输出了 XML 格式的 slide 标签
+    if (!html && text.includes('<html')) {
+      const xmlHtml = text.match(/<html[^>]*>([\s\S]*?)<\/html>/i);
+      if (xmlHtml) html = xmlHtml[1].trim();
+    }
+    if (!css && text.includes('<css')) {
+      const xmlCss = text.match(/<css[^>]*>([\s\S]*?)<\/css>/i);
+      if (xmlCss) css = xmlCss[1].trim();
+    }
+
+    if (html || css) {
+      console.log(`[逐页生成] 宽松解析成功: html=${html.length}字符, css=${css.length}字符`);
+      return { html, css, annotations: [] };
+    }
+
+    console.error('[逐页生成] 所有解析策略均失败');
+    return null;
   }
 
   /**

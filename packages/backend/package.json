@@ -24,6 +24,9 @@
     "@fastify/cors": "^9.0.1",
     "@fastify/helmet": "^11.0.0",
     "@fastify/rate-limit": "^9.0.1",
+    "@langchain/anthropic": "^1.3.26",
+    "@langchain/core": "^1.1.38",
+    "@langchain/openai": "^1.4.1",
     "@prisma/client": "^5.8.0",
     "@types/bcrypt": "^5.0.2",
     "@types/jsonwebtoken": "^9.0.5",
@@ -33,12 +36,13 @@
     "fastify": "^4.24.3",
     "fastify-plugin": "^4.5.1",
     "jsonwebtoken": "^9.0.2",
+    "langchain": "^1.2.39",
     "openai": "^4.20.1",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
     "pino": "^8.17.2",
     "pino-pretty": "^10.3.1",
-    "zod": "^3.22.4"
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@types/node": "20.11.5",

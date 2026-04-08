@@ -543,18 +543,25 @@ export const aiAPI = {
     return data;
   },
 
+  // 生成幻灯片大纲 (第一阶段)
+  async generateOutline(request: GenerateRequest): Promise<{ success: boolean; outline: Array<{ title: string; description: string }> }> {
+    const { data } = await backendClient.post<{ success: boolean; outline: Array<{ title: string; description: string }> }>('/ai/generate-outline', request);
+    return data;
+  },
+
   // 编辑幻灯片
   async edit(request: EditRequest): Promise<EditResponse> {
     const { data } = await apiClient.post<EditResponse>('/ai/edit', request);
     return data;
   },
 
-  // 生成完整演示文稿 - 采用异步轮询模式
+  // 生成完整演示文稿 - 采用异步轮询模式 (第二阶段)
   async generatePresentation(params: GenerateRequest & {
     title: string;
     description?: string;
     userId?: string;
-  }): Promise<AIPresentation> {
+    outline: Array<{ title: string; description: string }>;
+  }, onProgress?: (current: number, total: number, currentTitle: string) => void): Promise<AIPresentation> {
     // 1. 发送请求，后端立即返回 taskId
     const { data } = await backendClient.post<{ taskId: string, status: string }>('/ai/generate-presentation', params);
     
@@ -570,19 +577,25 @@ export const aiAPI = {
           const res = await backendClient.get<{
             id: string;
             status: 'pending' | 'processing' | 'completed' | 'failed';
+            progress?: { current: number; total: number; currentTitle?: string };
             result?: any;
             error?: string;
           }>(`/ai/tasks/${data.taskId}`);
 
           const task = res.data;
 
+          // 报告进度
+          if (task.progress && onProgress) {
+            onProgress(task.progress.current, task.progress.total, task.progress.currentTitle || '');
+          }
+
           if (task.status === 'completed' && task.result) {
             resolve(normalizePresentation(task.result));
           } else if (task.status === 'failed') {
             reject(new Error(task.error || 'AI 生成失败'));
           } else {
-            // 继续轮询，每 3 秒查一次
-            setTimeout(poll, 3000);
+            // 继续轮询，每 2 秒查一次
+            setTimeout(poll, 2000);
           }
         } catch (error) {
           // 轮询请求失败（可能是网络瞬时抖动），继续重试而不是直接报错
@@ -592,7 +605,7 @@ export const aiAPI = {
       };
 
       // 开始轮询
-      setTimeout(poll, 3000);
+      setTimeout(poll, 2000);
     });
   },
 

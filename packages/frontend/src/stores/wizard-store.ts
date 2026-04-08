@@ -7,7 +7,7 @@ import { apiClient } from '@/lib/api';
 import { aiAPI, designStyleAPI, type DesignStyle } from '@/lib/api';
 import { useAppStore } from './app-store';
 
-export type WizardStep = 'style' | 'description' | 'params' | 'model';
+export type WizardStep = 'style' | 'description' | 'params' | 'model' | 'outline';
 
 // LLM配置接口
 export interface LLMConfig {
@@ -36,6 +36,9 @@ interface WizardFormData {
 
   // Step 4: 模型
   llmConfigId: string | null;
+
+  // Step 5: 大纲
+  outline: Array<{ title: string; description: string }>;
 }
 
 interface WizardState {
@@ -68,6 +71,7 @@ interface WizardState {
   nextStep: () => void;
   prevStep: () => void;
   updateFormData: (data: Partial<WizardFormData>) => void;
+  generateOutlineAndNext: () => Promise<void>;
   generate: () => Promise<void>;
   reset: () => void;
 }
@@ -81,9 +85,10 @@ const initialFormData: WizardFormData = {
   targetAudience: '通用',
   duration: 15,
   llmConfigId: null,
+  outline: [],
 };
 
-const stepOrder: WizardStep[] = ['style', 'description', 'params', 'model'];
+const stepOrder: WizardStep[] = ['style', 'description', 'params', 'model', 'outline'];
 
 export const useWizardStore = create<WizardState>((set, get) => ({
   currentStep: 'style',
@@ -153,45 +158,73 @@ export const useWizardStore = create<WizardState>((set, get) => ({
     set({ formData: { ...get().formData, ...data } });
   },
 
-  generate: async () => {
+  generateOutlineAndNext: async () => {
     const { formData, llmConfigs } = get();
 
-    if (!formData.styleId) {
-      set({ generationError: '请选择设计风格' });
-      return;
-    }
-
-    if (!formData.title.trim()) {
-      set({ generationError: '请输入演示文稿标题' });
-      return;
-    }
-
-    if (!formData.description.trim()) {
-      set({ generationError: '请输入演示文稿描述' });
-      return;
-    }
-
-    if (!formData.llmConfigId) {
-      set({ generationError: '请选择 AI 模型配置' });
-      return;
-    }
-
-    // 获取选中的LLM配置
-    const selectedConfig = llmConfigs.find(c => c.id === formData.llmConfigId);
-    if (!selectedConfig) {
-      set({ generationError: '选择的 AI 模型配置不存在' });
+    if (!formData.styleId || !formData.title.trim() || !formData.description.trim() || !formData.llmConfigId) {
+      set({ generationError: '请完善所有配置' });
       return;
     }
 
     set({
       isGenerating: true,
       generationError: null,
-      generationProgress: '正在准备生成...'
+      generationProgress: '正在调用 AI 规划演示大纲...'
     });
 
     try {
-      set({ generationProgress: '正在调用 AI 生成演示文稿...' });
+      const outlineResult = await aiAPI.generateOutline({
+        prompt: formData.description,
+        styleId: formData.styleId!,
+        slideCount: formData.slideCount,
+        llmConfigId: formData.llmConfigId,
+        context: {
+          presentationType: formData.presentationType,
+          targetAudience: formData.targetAudience,
+          duration: formData.duration,
+        },
+      });
 
+      if (!outlineResult.success || !outlineResult.outline) {
+        throw new Error('生成大纲失败');
+      }
+
+      set({
+        formData: { ...get().formData, outline: outlineResult.outline },
+        isGenerating: false,
+        generationProgress: '',
+        currentStep: 'outline',
+      });
+    } catch (error: any) {
+      console.error('生成大纲失败:', error);
+      set({
+        isGenerating: false,
+        generationError: error.message || '生成大纲失败，请重试',
+        generationProgress: '',
+      });
+    }
+  },
+
+  generate: async () => {
+    const { formData, llmConfigs } = get();
+
+    if (!formData.styleId || !formData.title.trim() || !formData.description.trim() || !formData.llmConfigId) {
+      set({ generationError: '请完善所有配置' });
+      return;
+    }
+
+    if (formData.outline.length === 0) {
+      set({ generationError: '大纲未生成' });
+      return;
+    }
+
+    set({
+      isGenerating: true,
+      generationError: null,
+      generationProgress: '正在调用 AI 逐页生成演示文稿内容与排版...'
+    });
+
+    try {
       const result = await aiAPI.generatePresentation({
         title: formData.title,
         description: formData.description,
@@ -204,6 +237,9 @@ export const useWizardStore = create<WizardState>((set, get) => ({
           targetAudience: formData.targetAudience,
           duration: formData.duration,
         },
+        outline: formData.outline,
+      }, (current, total, currentTitle) => {
+        set({ generationProgress: `正在生成第 ${current}/${total} 页：${currentTitle}` });
       });
 
       set({

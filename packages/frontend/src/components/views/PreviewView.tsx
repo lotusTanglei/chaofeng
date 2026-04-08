@@ -248,13 +248,23 @@ export function PreviewView() {
       <div className="flex-1 flex flex-col">
         {/* 当前幻灯片预览 */}
         <div className="flex-1 flex items-center justify-center p-8">
-          <div className="w-full max-w-5xl aspect-video bg-white rounded-lg overflow-hidden shadow-2xl">
+          <div className="w-full max-w-5xl aspect-video bg-white rounded-lg overflow-hidden shadow-2xl relative">
             {currentSlide && (
               <iframe
                 srcDoc={buildSlideHtml(currentSlide.html, currentSlide.css)}
-                className="w-full h-full"
+                className="absolute top-0 left-0 border-0"
+                style={{ width: '1920px', height: '1080px', transform: 'scale(var(--preview-scale))', transformOrigin: 'top left' }}
                 title={currentSlide.title}
                 sandbox="allow-scripts"
+                ref={(el) => {
+                  if (el) {
+                    const parent = el.parentElement;
+                    if (parent) {
+                      const scale = parent.clientWidth / 1920;
+                      el.style.setProperty('--preview-scale', String(scale));
+                    }
+                  }
+                }}
               />
             )}
           </div>

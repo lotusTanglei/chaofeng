@@ -362,13 +362,23 @@ export function EditorView() {
       <div className="flex-1 flex min-h-0">
         {/* 左侧：预览 */}
         <div className="flex-1 p-4 flex items-center justify-center">
-          <div className="w-full max-w-4xl aspect-video bg-white rounded-lg overflow-hidden shadow-2xl">
+          <div className="w-full max-w-4xl aspect-video bg-white rounded-lg overflow-hidden shadow-2xl relative">
             <iframe
               key={`${code.html}-${code.css}`}
               srcDoc={buildSlideHtml(code.html, code.css)}
-              className="w-full h-full"
+              className="absolute top-0 left-0 border-0"
+              style={{ width: '1920px', height: '1080px', transform: 'scale(var(--preview-scale))', transformOrigin: 'top left' }}
               title="Preview"
               sandbox="allow-scripts"
+              ref={(el) => {
+                if (el) {
+                  const parent = el.parentElement;
+                  if (parent) {
+                    const scale = parent.clientWidth / 1920;
+                    el.style.setProperty('--preview-scale', String(scale));
+                  }
+                }
+              }}
             />
           </div>
         </div>

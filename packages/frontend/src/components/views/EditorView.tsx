@@ -249,6 +249,34 @@ export function EditorView() {
     }
   }, [presentation, currentSlide, handleSwitchSlide, toast]);
 
+  // 新增幻灯片
+  const handleAddSlide = useCallback(async () => {
+    if (!presentation) return;
+
+    try {
+      const newSlide = await aiPresentationAPI.createSlide(presentation.id, {
+        html: '<div style="width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;"><h1 style="font-size:48px;font-weight:700;color:#333;">新页面</h1></div>',
+        css: '',
+        order: presentation.slides.length,
+      });
+
+      const updatedSlides = [...presentation.slides, newSlide];
+      setPresentation({ ...presentation, slides: updatedSlides });
+
+      // 切换到新页面
+      const newIndex = updatedSlides.length - 1;
+      setCurrentSlideIndex(newIndex);
+      setCurrentSlide(newSlide);
+      setCode({ html: newSlide.html, css: newSlide.css, js: newSlide.js || '' });
+      setIsDirty(false);
+
+      toast({ title: '已添加新页面' });
+    } catch (error) {
+      console.error('添加失败:', error);
+      toast({ title: '添加失败', variant: 'destructive' });
+    }
+  }, [presentation, toast]);
+
   // 滚动到聊天底部
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -348,6 +376,15 @@ export function EditorView() {
 
         <div className="flex-1" />
 
+        <Button
+          onClick={handleAddSlide}
+          variant="outline"
+          size="sm"
+          className="border-gray-700 text-cyan-400 hover:text-cyan-300"
+        >
+          <Plus className="w-4 h-4 mr-1" />
+          新增页
+        </Button>
         <Button
           onClick={handleDeleteSlide}
           variant="outline"

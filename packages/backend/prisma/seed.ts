@@ -23,7 +23,7 @@ async function main() {
   console.log('👤 创建测试用户...');
   const testUser = await prisma.user.create({
     data: {
-      email: 'test@chaofeng.com',
+      email: 'test@webdeck.com',
       name: '测试用户',
       // 测试用的API Key（加密存储）
       apiKey: encrypt('sk-test-anthropic-api-key'),

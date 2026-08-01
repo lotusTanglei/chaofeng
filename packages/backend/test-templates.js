@@ -2,7 +2,7 @@
 const Database = require('better-sqlite3');
 const path = require('path');
 
-const dbPath = path.join(__dirname, 'prisma/data/chaofeng.db');
+const dbPath = path.join(__dirname, 'prisma/data/webdeck.db');
 const db = new Database(dbPath);
 
 console.log('🔍 测试模板数据...\n');

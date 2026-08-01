@@ -46,9 +46,9 @@ export function AppShell() {
           <div className="w-full max-w-md">
             <div className="text-center mb-8">
               <h1 className="text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-400 mb-2">
-                CHAOFENG
+                WEBDECK
               </h1>
-              <p className="text-gray-400">AI 驱动的 HTML 幻灯片生成器</p>
+              <p className="text-gray-400">AI 驱动的 HTML 网页演示工具</p>
             </div>
             <LoginForm />
           </div>

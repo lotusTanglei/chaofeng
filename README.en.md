@@ -1,4 +1,6 @@
-# chaofeng
+# WebDeck
+
+AI-powered web presentation builder. Create interactive HTML presentations instead of traditional slide decks, edit the generated HTML/CSS/JS, and export standalone files for offline use.
 
 #### Description
 {**When you're done, you can delete the content in this README and update the file with details for others getting started with your repository**}

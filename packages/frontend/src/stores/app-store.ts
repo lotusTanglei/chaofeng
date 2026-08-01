@@ -87,7 +87,7 @@ export const useAppStore = create<AppState>()(
       goToSettings: () => set({ currentView: 'settings' }),
     }),
     {
-      name: 'chaofeng-app-store',
+      name: 'webdeck-app-store',
       partialize: (state) => ({
         sidebarCollapsed: state.sidebarCollapsed,
       }),

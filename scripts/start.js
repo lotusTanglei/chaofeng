@@ -71,7 +71,7 @@ class AppLauncher {
     }
 
     // 设置SQLite数据库路径
-    const dbPath = path.join(this.dataDir, 'chaofeng.db');
+    const dbPath = path.join(this.dataDir, 'webdeck.db');
     process.env.DATABASE_URL = `file:${dbPath}`;
 
     this.log('✓ 环境变量设置完成', 'success');
@@ -227,7 +227,7 @@ class AppLauncher {
   async start() {
     try {
       console.log('\n' + '='.repeat(60));
-      console.log('🚀 启动 Chaofeng HTML幻灯片编辑器 - 单机模式');
+      console.log('🚀 启动 WebDeck HTML 网页演示工具 - 单机模式');
       console.log('='.repeat(60) + '\n');
 
       // 1. 检查依赖
@@ -255,12 +255,12 @@ class AppLauncher {
       this.startProxyServer();
 
       console.log('\n' + '='.repeat(60));
-      console.log('✅ Chaofeng 启动成功!');
+      console.log('✅ WebDeck 启动成功!');
       console.log('='.repeat(60));
       console.log('\n📱 访问地址: http://localhost:3000');
       console.log('🔧 后端API: http://localhost:3001');
       console.log('📊 健康检查: http://localhost:3001/health');
-      console.log('\n📝 测试账号: test@chaofeng.com (无需密码)');
+      console.log('\n📝 测试账号: test@webdeck.com (无需密码)');
       console.log('🛑 按 Ctrl+C 停止应用');
       console.log('='.repeat(60) + '\n');
 

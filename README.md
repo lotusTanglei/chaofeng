@@ -1,11 +1,11 @@
-# Chaofeng - AI辅助HTML幻灯片编辑器
+# WebDeck - AI 网页演示工具
 
-!\[Chaofeng Logo]\(<https://img.shields.io/badge/Chaofeng-HTML幻灯片编辑器-blue> null)
+!\[WebDeck Logo]\(<https://img.shields.io/badge/WebDeck-HTML网页演示工具-blue> null)
 !\[License]\(<https://img.shields.io/badge/license-MIT-green> null)
 !\[Node.js]\(<https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen> null)
 !\[TypeScript]\(<https://img.shields.io/badge/TypeScript-5.3.3-blue> null)
 
-**Chaofeng** 是一款基于浏览器的专业在线幻灯片编辑器，核心价值是**用 AI 辅助快速生成 PPT 风格的 HTML 演示文稿**，支持导出为独立 HTML 文件离线演示。
+**WebDeck** 是一款基于浏览器的 AI 网页演示工具，核心价值是**用 AI 生成可交互的 HTML 演示页面来替代传统幻灯片**，支持导出为独立 HTML 文件离线演示。
 
 ## ✨ 核心特性
 
@@ -119,8 +119,8 @@
 
 ```bash
 # 1. 克隆项目
-git clone https://gitee.com/your-repo/chaofeng.git
-cd chaofeng
+git clone https://github.com/lotusTanglei/webdeck.git
+cd webdeck
 
 # 2. 安装 pnpm（如果尚未安装）
 npm install -g pnpm
@@ -136,8 +136,8 @@ pnpm start
 
 ```bash
 # 1. 克隆项目
-git clone https://gitee.com/your-repo/chaofeng.git
-cd chaofeng
+git clone https://github.com/lotusTanglei/webdeck.git
+cd webdeck
 
 # 2. 安装依赖
 npm run install:all
@@ -152,13 +152,13 @@ npm run dev:npm
 
 ### 测试账号
 
-- 邮箱: `test@chaofeng.com`
+- 邮箱: `test@webdeck.com`
 - 密码: 无需密码（开发模式）
 
 ## 🏗️ 项目结构
 
 ```
-chaofeng/
+webdeck/
 ├── packages/                          # Monorepo结构
 │   ├── frontend/                     # Next.js前端应用
 │   │   ├── src/
@@ -779,14 +779,14 @@ git commit -m "build: 更新构建配置"
 
 ### 报告问题
 
-- 使用 [Issues](https://gitee.com/LOTUStudio/chaofeng/issues) 报告Bug
+- 使用 [Issues](https://github.com/lotusTanglei/webdeck/issues) 报告Bug
 - 提供详细的复现步骤
 - 附上错误日志和截图
 - 说明你的环境信息（操作系统、浏览器版本等）
 
 ### 功能建议
 
-- 使用 [Discussions](https://gitee.com/LOTUStudio/chaofeng/discussions) 讨论新功能
+- 使用 [Discussions](https://github.com/lotusTanglei/webdeck/discussions) 讨论新功能
 - 说明功能的用例和价值
 - 提供可能的实现方案
 
@@ -797,7 +797,7 @@ git commit -m "build: 更新构建配置"
 ```
 MIT License
 
-Copyright (c) 2024 Chaofeng Contributors
+Copyright (c) 2024 WebDeck Contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -832,15 +832,15 @@ SOFTWARE.
 
 ## 📞 支持与反馈
 
-- 📧 邮箱: <support@chaofeng.com>
-- 🐛 问题反馈: [Issues](https://gitee.com/LOTUStudio/chaofeng/issues)
-- 💡 功能建议: [Discussions](https://gitee.com/LOTUStudio/chaofeng/discussions)
+- 📧 邮箱: <support@webdeck.com>
+- 🐛 问题反馈: [Issues](https://github.com/lotusTanglei/webdeck/issues)
+- 💡 功能建议: [Discussions](https://github.com/lotusTanglei/webdeck/discussions)
 - 📖 文档: [开发指南](docs/DEVELOPMENT.md)
 - 💬 社区讨论: \[Discord/微信群]（待定）
 
 ## 🔗 相关链接
 
-- [在线演示](https://demo.chaofeng.com)（即将上线）
+- [在线演示](https://demo.webdeck.com)（即将上线）
 - [更新日志](CHANGELOG.md)（待完善）
 - [常见问题](docs/FAQ.md)（待完善）
 
@@ -850,6 +850,6 @@ SOFTWARE.
 
 **如果觉得这个项目有帮助，请给个 ⭐️ Star 支持一下！**
 
-Made with ❤️ by Chaofeng Team
+Made with ❤️ by WebDeck Team
 
 </div>

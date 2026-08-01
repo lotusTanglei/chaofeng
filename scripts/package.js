@@ -117,7 +117,7 @@ class PackageBuilder {
 
     // 创建安装脚本
     const installScript = `#!/bin/bash
-echo "🚀 安装 Chaofeng..."
+echo "🚀 安装 WebDeck..."
 
 # 检查 Node.js
 if ! command -v node &> /dev/null; then
@@ -149,7 +149,7 @@ echo "🚀 运行 'node scripts/start.js' 启动应用"
 
     // 创建 Windows 安装脚本
     const installBat = `@echo off
-echo 🚀 安装 Chaofeng...
+echo 🚀 安装 WebDeck...
 
 where node >nul 2>nul
 if %ERRORLEVEL% NEQ 0 (
@@ -231,7 +231,7 @@ echo 🚀 运行 'node scripts/start.js' 启动应用
   async build(platform = 'all') {
     try {
       console.log('\n' + '='.repeat(60));
-      console.log('📦 Chaofeng 一键打包工具');
+      console.log('📦 WebDeck 一键打包工具');
       console.log('='.repeat(60) + '\n');
 
       // 1. 清理
@@ -256,7 +256,7 @@ echo 🚀 运行 'node scripts/start.js' 启动应用
 
       for (const plt of platforms) {
         if (platformNames[plt]) {
-          const filename = `chaofeng-v${this.version}-${plt}.zip`;
+          const filename = `webdeck-v${this.version}-${plt}.zip`;
           const outputFile = path.join(this.distDir, filename);
           await this.createZipArchive(tempDir, outputFile);
           this.log(`📦 ${platformNames[plt]} 包: ${filename}`, 'success');

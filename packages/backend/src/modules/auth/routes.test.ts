@@ -32,7 +32,7 @@ vi.mock('@/utils/jwt', () => ({
 
     request.user = {
       id: 'user_1',
-      email: 'test@chaofeng.com',
+      email: 'test@webdeck.com',
       name: 'test',
       image: null,
       apiKey: 'encrypted-key',
@@ -120,7 +120,7 @@ describe('auth routes', () => {
 
     mockFindUnique.mockResolvedValue({
       id: 'user_1',
-      email: 'test@chaofeng.com',
+      email: 'test@webdeck.com',
       name: 'test',
       image: null,
       apiKey: 'encrypted-key',
@@ -132,7 +132,7 @@ describe('auth routes', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/auth/login',
-      payload: { email: 'test@chaofeng.com' },
+      payload: { email: 'test@webdeck.com' },
     });
 
     expect(response.statusCode).toBe(200);

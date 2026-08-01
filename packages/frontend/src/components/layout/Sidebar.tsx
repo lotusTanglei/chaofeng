@@ -59,7 +59,7 @@ export function Sidebar() {
         {!sidebarCollapsed && (
           <div className="flex items-center gap-2">
             <Sparkles className="w-6 h-6 text-cyan-400" />
-            <span className="text-base font-bold text-white">CHAOFENG</span>
+            <span className="text-base font-bold text-white">WEBDECK</span>
           </div>
         )}
         {sidebarCollapsed && <Sparkles className="w-6 h-6 text-cyan-400 mx-auto" />}

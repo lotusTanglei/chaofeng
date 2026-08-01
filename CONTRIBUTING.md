@@ -1,6 +1,6 @@
 # 参与贡献
 
-首先，非常感谢你愿意为 Chaofeng 贡献代码或文档！Chaofeng 是一个致力于提供更灵活的 AI 辅助 HTML 幻灯片生成方案的项目，我们欢迎任何形式的贡献。
+首先，非常感谢你愿意为 WebDeck 贡献代码或文档！WebDeck 是一个致力于提供更灵活的 AI 辅助 HTML 网页演示生成方案的项目，我们欢迎任何形式的贡献。
 
 ## 贡献流程
 
@@ -76,7 +76,7 @@ pnpm lint
 
 即使你不写代码，报告 Bug 或提出有价值的功能建议同样是对项目极大的贡献！
 
-- **提交 Issue**: 如果发现程序报错、页面卡死或功能不符合预期，请在 [Issues](https://gitee.com/LOTUStudio/chaofeng/issues) 页面提交，并尽量附上复现步骤、报错截图和环境信息。
-- **功能讨论**: 如果你对产品有新的想法或使用场景，欢迎在 [Discussions](https://gitee.com/LOTUStudio/chaofeng/discussions) 中开启讨论，评估后再纳入开发计划。
+- **提交 Issue**: 如果发现程序报错、页面卡死或功能不符合预期，请在 [Issues](https://github.com/lotusTanglei/webdeck/issues) 页面提交，并尽量附上复现步骤、报错截图和环境信息。
+- **功能讨论**: 如果你对产品有新的想法或使用场景，欢迎在 [Discussions](https://github.com/lotusTanglei/webdeck/discussions) 中开启讨论，评估后再纳入开发计划。
 
 再次感谢你的参与！

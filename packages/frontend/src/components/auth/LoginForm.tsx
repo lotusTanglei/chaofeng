@@ -9,7 +9,7 @@ export default function LoginForm() {
   const router = useRouter();
   const { toast } = useToast();
   const { login, isLoading } = useAuthStore();
-  const [email, setEmail] = useState('test@chaofeng.com');
+  const [email, setEmail] = useState('test@webdeck.com');
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

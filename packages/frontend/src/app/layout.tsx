@@ -8,8 +8,8 @@ import './globals.css';
 const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: 'Chaofeng - 更适合 AI 时代的 HTML 幻灯片',
-  description: '用AI辅助快速生成HTML演示文稿，支持本地一键部署',
+  title: 'WebDeck - AI 网页演示工具',
+  description: '用 AI 创建可交互的 HTML 网页演示，替代传统幻灯片，支持本地一键部署',
 };
 
 export default function RootLayout({

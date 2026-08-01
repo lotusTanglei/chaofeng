@@ -1,8 +1,8 @@
 {
-  "name": "chaofeng",
+  "name": "webdeck",
   "version": "0.1.0",
   "private": true,
-  "description": "AI辅助HTML幻灯片编辑器 - 支持本地一键部署",
+  "description": "AI 驱动的 HTML 网页演示工具 - 支持本地一键部署",
   "keywords": [
     "slides",
     "presentation",
@@ -13,7 +13,7 @@
     "openai",
     "claude"
   ],
-  "author": "Chaofeng Team",
+  "author": "WebDeck Team",
   "license": "MIT",
   "engines": {
     "node": ">=18.0.0",

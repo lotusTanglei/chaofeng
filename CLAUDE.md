@@ -2,9 +2,9 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-# Chaofeng 项目说明
+# WebDeck 项目说明
 
-AI 驱动的 HTML 幻灯片生成器（不是真正的幻灯片而是华丽的幻灯片风格的HTML页面）。
+AI 驱动的 HTML 网页演示工具（用可交互的 HTML 页面替代传统幻灯片）。
 
 ## 核心理念
 

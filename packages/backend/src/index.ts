@@ -136,7 +136,7 @@ async function registerPlugins(app: ReturnType<typeof createServer>) {
     apiApp.register(aiGenerationRoutes);     // AI生成
 
     apiApp.get('/test', async () => {
-      return { message: 'Chaofeng AI API - 新架构' };
+      return { message: 'WebDeck AI API - 新架构' };
     });
   }, { prefix: '/api' });
 }

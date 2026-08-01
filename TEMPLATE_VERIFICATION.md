@@ -76,7 +76,7 @@ curl http://localhost:3001/api/templates | python3 -m json.tool
 直接查询数据库验证：
 
 ```bash
-sqlite3 packages/backend/prisma/data/chaofeng.db << 'EOF'
+sqlite3 packages/backend/prisma/data/webdeck.db << 'EOF'
 SELECT
   t.name as 模板,
   COUNT(ts.id) as 版式页数

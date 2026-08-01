@@ -55,7 +55,7 @@ export const config = {
 
   // 应用配置
   app: {
-    name: 'Chaofeng API',
+    name: 'WebDeck API',
     version: '0.1.0',
   },
 
